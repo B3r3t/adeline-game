@@ -28,6 +28,7 @@ var walk := 0.0
 var hop := 0.0
 var idle := 0.0  # seconds until she next does something of her own
 var hold := false  # the kitchen has her at the table: she stays put
+var tucked := false  # she is in her own bed, asleep
 var clock := 0.0
 
 var play := ""  # "", "balloon", "over" (the balloon has landed) or "hair"
@@ -61,10 +62,34 @@ func closed() -> void:
 			game.sister.roam()  # and stands by the door a moment before wandering off
 			game.sister.rest = 3.0
 	here = false
+	tucked = false
 	rig = null
 	balloon = null
 	play = ""
 	styling = -1
+
+
+## Into her own bed, with a goodnight.
+func _get_in(mine: int) -> void:
+	tucked = true
+	rig.visible = false
+	inn.tuck(mine)
+	game.sound.play("swish", -10.0, 0.0, 1.1)
+	get_tree().create_timer(1.5).timeout.connect(func(): game.sound.shout("sister", "sister_night", 1.0, true))
+
+
+## Morning: out she hops, beside her bed.
+func _get_up() -> void:
+	tucked = false
+	rig.visible = true
+	var mine: int = inn._bed("little_bed")
+	if mine >= 0:
+		inn.untuck(mine)
+		at = inn.bedside(mine)
+		goal = at
+	hop = 0.8
+	idle = 3.0
+	get_tree().create_timer(0.8).timeout.connect(func(): game.sound.shout("sister", "sister_morning", 1.0, true))
 
 
 ## Adeline has walked into a room. Her sister comes in just behind her.
@@ -72,6 +97,7 @@ func entered_room() -> void:
 	_stop_balloon()
 	play = ""
 	styling = -1
+	tucked = false
 	if not here or inn.room == "bathroom":
 		if rig != null:
 			rig.visible = false
@@ -347,6 +373,19 @@ func frame(delta: float) -> void:
 		return
 	clock += delta
 	hop = maxf(hop - delta, 0.0)
+	# Bedtime: when Adeline goes to bed, her sister goes to her own little bed.
+	var bedtime: bool = inn.room == "bedroom" and inn.sleep > 0
+	var mine: int = inn._bed("little_bed") if bedtime else -1
+	var to_bed := bedtime and mine >= 0
+	if tucked and not bedtime:
+		_get_up()
+	if to_bed:
+		if tucked:
+			return
+		goal = inn.bedside(mine)
+		if at.distance_to(goal) <= 6.0:
+			_get_in(mine)
+			return
 	if (play == "balloon" or play == "over") and balloon != null:
 		_balloon_frame(delta)
 	if styling >= 0:
@@ -357,7 +396,7 @@ func frame(delta: float) -> void:
 			game.sound.play("brush", -5.0, 0.1)
 		if style_time <= 0.0:
 			_finish_style()
-	elif play == "" and not hold:
+	elif play == "" and not hold and not to_bed:
 		# Left to herself she keeps near Adeline, and now and then waves or wanders.
 		if at.distance_to(inn.at) > 200.0:
 			goal = _on_floor(inn.at + Vector2(-inn.facing * 95.0, 8.0))
@@ -371,8 +410,8 @@ func frame(delta: float) -> void:
 
 	var size: float = 2.3 * inn._depth(at.y) * inn.kid_size()
 	rig.root_angle = 0.0
-	if inn.sleep == 2:
-		# Adeline is asleep, so she curls up on the floor beside the bed.
+	if inn.sleep == 2 and not to_bed:
+		# Adeline is asleep and there is no little bed in the room, so she curls up on the floor.
 		rig.pose = { "arm_upper": 12.0, "arm_lower": 6.0, "torso": sin(clock * 1.5) * 1.4, "cloak_back": 0.0 }
 		rig.root_angle = -PI / 2.0
 		rig.root_offset = -rig.rest_pos("torso")

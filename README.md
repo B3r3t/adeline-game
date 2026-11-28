@@ -260,8 +260,8 @@ cloak), so they look like sisters. Walk up to her and tap SISTER for things to d
 
 Her sister comes into the house with Adeline when she is close by or following, and can be
 called in from inside ("Call your sister in"). She trails after Adeline from room to room,
-waves now and then, and curls up on the floor when Adeline goes to sleep. Buttons on the
-left of the room:
+waves now and then, and goes to her own little bed when Adeline goes to sleep. Buttons on
+the left of the room:
 
 - Balloon game: tap the balloon to keep it off the floor. Her sister runs under it and bops
   it too, and sometimes misses. The count and the best score show at the top.
@@ -469,10 +469,15 @@ script like `season.gd`, a folder of stand-in pictures, and anything extra to we
 Near the front door a "Go into the house" button appears, and near the stable a "Visit
 Spirit's stable" button.
 
-- **Two rooms to decorate**, joined by a door: the living room and Adeline's bedroom. Each
-  keeps its own things. The bedroom has a bed, wardrobe, bedside table, desk, toy chest,
-  mirror, heart rug, bedside lamp, teddy, toy horse, horse poster and bunting. The teddy,
-  toy horse and lamp can sit on the bed, the bedside table, the desk or the chest.
+- **Two rooms to decorate**, joined by a door: the living room and the girls' bedroom. Each
+  keeps its own things. The bedroom has Adeline's bed, her sister's little bed, a wardrobe,
+  bedside table, desk, toy chest, mirror, heart rug, bedside lamp, teddy, toy horse, horse
+  poster and bunting. The teddy, toy horse and lamp can sit on a bed, the bedside table,
+  the desk or the chest. A bedroom nobody has furnished yet starts as a bedroom: the two
+  beds, a bedside table between them with the lamp on it, a teddy and bunting. A bedroom
+  that was furnished before the little bed existed is left alone and simply given one
+  beside the big bed. After that the beds are moved, coloured or taken out like anything
+  else, and are never put back uninvited.
 - **The living room.** Twelve things to put in it: sofa, armchair, rug, table, bookshelf,
   lamp, plant, painting, clock, flowers, rocking horse and cushion. Tap one in the strip at
   the bottom to add it, drag it anywhere, and tap it to choose one of eight colours, flip
@@ -494,9 +499,21 @@ Spirit's stable" button.
   clean her teeth are. They get a little grubby again between visits.
   The smile and the plaque are two drawings; `art_src/build_room.py` finds the teeth in the
   first (the bright, colourless patches) so the plaque is only ever laid over teeth.
-- **Sleeping.** In the bedroom, "Go to sleep" sends Adeline to her bed (the room needs one),
-  where she lies down, the room goes dark and little Z's drift up. A tap wakes her. In the
-  stable, "Bedtime for Spirit" does the same for Spirit, who dozes standing up as horses do.
+- **Bedtime.** In the bedroom, "Go to sleep" sends each girl to her own bed: Adeline to the
+  big one and, if her sister is in the house, her sister to the little one. Each is tucked
+  in, her head on the pillow and the quilt up to her chin, and they say goodnight. The room
+  goes dark, moonlight falls in through the round window, the bedside lamp is left glowing
+  as a night light, and Z's drift up from both beds. A tap wakes them: the beds are made
+  again and out they get, with a stretch and a good morning. If the little bed has been
+  taken out, her sister curls up on the floor as she used to and the game says where the
+  bed is. In the stable, "Bedtime for Spirit" does the same for Spirit, who dozes standing
+  up as horses do.
+
+  A girl in bed is her bed's slept-in picture with her sleeping head laid on the pillow
+  and the quilt drawn again over her chin (`tuck` in `scripts/indoors.gd`; `SLEEPERS` says
+  where each head goes). The head and quilt are parts of the bed's own picture, so they
+  turn, grow and move with it, and only the bed and quilt take the bed's colour. The
+  pictures are cut by `art_src/build_bed.py`.
 - **The stable.** Hold an apple, carrot, hay or oats up to Spirit's mouth to feed her; she
   reaches for it. Her coat has dusty patches, and each one is brushed off where it is.
   Stroke her with the heart to pet her; her neck and face are her favourite places. Anything

@@ -47,11 +47,22 @@ const FURNITURE := [
 	["flowers", 0.5, "floor", 0.0, true], ["rocking_horse", 0.7, "floor", 0.0, false], ["cushion", 0.55, "floor", 0.0, true],
 ]
 const BEDROOM := [
-	["bed", 1.15, "floor", 0.5, false], ["wardrobe", 1.1, "floor", 0.03, false], ["nightstand", 0.6, "floor", 0.06, false],
+	["bed", 0.94, "floor", 0.5, false], ["wardrobe", 1.1, "floor", 0.03, false], ["nightstand", 0.6, "floor", 0.06, false],
 	["desk", 0.9, "floor", 0.06, false], ["chest", 0.7, "floor", 0.12, false], ["mirror", 0.9, "floor", 0.0, false],
 	["heart_rug", 1.1, "rug", 0.0, false], ["bedside_lamp", 0.4, "floor", 0.0, true], ["teddy", 0.4, "floor", 0.0, true],
 	["toy_horse", 0.45, "floor", 0.0, true], ["poster", 0.6, "wall", 0.0, false], ["bunting", 1.0, "wall", 0.0, false],
+	["little_bed", 0.94, "floor", 0.5, false],
 ]
+# Whose bed is whose, and how she lies in it: the picture of her sleeping head, where the dent in
+# the pillow is on the slept-in bed, where the middle of her face is on the head picture (both as
+# shares of their pictures), and how wide the head is beside the bed.
+const SLEEPERS := {
+	"bed": ["sleep_adeline", Vector2(0.275, 0.455), Vector2(0.62, 0.69), 0.34],
+	"little_bed": ["sleep_sister", Vector2(0.26, 0.485), Vector2(0.6, 0.7), 0.41],
+}
+# What a bedroom nobody has furnished yet is given, so that it is a bedroom: what, where its foot
+# is across the room, and how far forward of the back wall.
+const STARTER := [["bed", 452.0, 78.0], ["little_bed", 930.0, 78.0], ["nightstand", 702.0, 60.0], ["teddy", 1112.0, 104.0]]
 # Furniture from Merlin's shop. It joins the tray of its room once it has been bought.
 const BOUGHT := [
 	["globe", 0.68, "floor", 0.0, false], ["aquarium", 0.8, "floor", 0.0, false], ["piano", 0.8, "floor", 0.0, false],
@@ -88,7 +99,7 @@ var overlay: Control = null
 var shader: Shader = null
 var textures := {}
 var images := {}
-var home := { "room": [], "bedroom": [], "teeth": { "clean": 0.0, "time": 0.0 }, "care": { "food": 0.0, "shine": 0.0, "love": 0.0, "time": 0.0 }, "care2": { "food": 0.0, "shine": 0.0, "love": 0.0, "time": 0.0 } }
+var home := { "room": [], "bedroom": [], "beds_given": false, "teeth": { "clean": 0.0, "time": 0.0 }, "care": { "food": 0.0, "shine": 0.0, "love": 0.0, "time": 0.0 }, "care2": { "food": 0.0, "shine": 0.0, "love": 0.0, "time": 0.0 } }
 var pet := "Spirit"  # the name of whoever is in the stable: Spirit, or the unicorn
 var clock := 0.0
 var finger := -1
@@ -131,6 +142,7 @@ var celebrated := false
 
 # Sleeping: 0 awake, 1 on the way to bed, 2 asleep. Adeline sleeps in her bed, Spirit in her stable.
 var sleep := 0
+var woke := 0.0  # counts down through her stretch as she gets out of bed
 var night := 0.0  # how dark the room has got, from 0 to 1
 
 # The bathroom: plaque on her teeth, kept cell by cell, and toothpaste on the brush.
@@ -185,6 +197,7 @@ func _ready() -> void:
 					for key in home[which]:
 						home[which][key] = float(saved[which].get(key, 0.0))
 			home["balloon"] = int(saved.get("balloon", 0))
+			home["beds_given"] = bool(saved.get("beds_given", false))
 			if saved.get("teeth") is Dictionary:
 				for key in home["teeth"]:
 					home["teeth"][key] = float(saved["teeth"].get(key, 0.0))
@@ -384,6 +397,8 @@ func _enter_room(which: String) -> void:
 			data["id"] = next_id
 		next_id = maxi(next_id, int(data.get("id", 0)) + 1)
 		_spawn(data)
+	if which == "bedroom" and not bool(home["beds_given"]):
+		_give_beds()
 	for i in things.size():
 		_refresh(i)
 
@@ -426,20 +441,119 @@ func _sleep_rect() -> Rect2:
 	return Rect2(get_viewport_rect().size.x - 236.0, 124.0, 212.0, 52.0)
 
 
-func _bed() -> int:
+func _bed(kind := "bed") -> int:
 	for i in things.size():
-		if things[i]["data"]["t"] == "bed":
+		if things[i]["data"]["t"] == kind:
 			return i
 	return -1
+
+
+## Puts a thing in the room at a given spot, with no dropping and no fuss.
+func _set_down(kind: String, x: float, y: float, size := 1) -> int:
+	next_id += 1
+	return _spawn({ "id": next_id - 1, "t": kind, "x": x, "y": y, "h": 0, "f": false, "s": size, "on": -1, "v": 2 })
+
+
+## Makes sure each girl has a bed, once. A bedroom nobody has furnished is given both beds, a
+## nightstand between them and a rug. A bedroom that has been furnished is left as it is,
+## and only a bed that is missing is added, beside the one that is there. After that the
+## beds are the family's to move, colour or take out like anything else.
+func _give_beds() -> void:
+	home["beds_given"] = true
+	if things.is_empty():
+		for entry in STARTER:
+			_set_down(str(entry[0]), float(entry[1]), minf(BACK + float(entry[2]), _front() - 12.0), 0 if str(entry[0]) == "teddy" else 1)
+		# A lamp on the nightstand between the beds, which is the night light, and bunting over the big bed.
+		var stand := _bed("nightstand")
+		var lamp := _set_down("bedside_lamp", float(things[stand]["data"]["x"]), _top(stand))
+		things[lamp]["data"]["on"] = int(things[stand]["data"]["id"])
+		_set_down("bunting", 318.0, 268.0, 0)
+	else:
+		if _bed() < 0:
+			_set_down("bed", 430.0, BACK + 74.0)
+		if _bed("little_bed") < 0:
+			var hers: Dictionary = things[_bed()]["data"]
+			var side := 1.0 if float(hers["x"]) < ROOM.x / 2.0 else -1.0
+			_set_down("little_bed", clampf(float(hers["x"]) + side * 430.0, _seen().position.x + 190.0, _seen().end.x - 190.0), float(hers["y"]))
+	_save()
+
+
+## Where a girl stands to get into a bed, and where she gets out again.
+func bedside(index: int) -> Vector2:
+	var bed: Dictionary = things[index]["data"]
+	return Vector2(float(bed["x"]), clampf(float(bed["y"]) + 6.0, BACK + 24.0, _front()))
+
+
+func is_tucked(index: int) -> bool:
+	return index >= 0 and things[index]["node"].has_node("Sleeper")
+
+
+## Tucks a girl into her bed: the bed becomes the slept-in one, her sleeping head is laid on
+## the pillow, and the quilt is drawn again over her chin. The head and quilt are parts of
+## the bed's own picture, so they turn, grow and move with it; only the bed takes its colour.
+func tuck(index: int) -> void:
+	if index < 0 or is_tucked(index):
+		return
+	var kind := str(things[index]["data"]["t"])
+	var how: Array = SLEEPERS[kind]
+	var node: Sprite2D = things[index]["node"]
+	node.texture = _tex(kind + "_slept")
+	var bed_size: Vector2 = node.texture.get_size()
+	var head := Sprite2D.new()
+	head.name = "Sleeper"
+	head.texture = _tex(str(how[0]))
+	var k: float = bed_size.x * float(how[3]) / head.texture.get_width()
+	head.scale = Vector2(k, k)
+	var face: Vector2 = ((how[2] as Vector2) - Vector2(0.5, 0.5)) * head.texture.get_size() * k
+	head.position = ((how[1] as Vector2) - Vector2(0.5, 0.5)) * bed_size - face
+	head.set_meta("home", head.position)
+	head.set_meta("since", clock)
+	node.add_child(head)
+	var quilt := Sprite2D.new()
+	quilt.name = "Quilt"
+	quilt.texture = _tex(kind + "_quilt")
+	quilt.material = node.material  # the same colour as the rest of the bed
+	if kind == "little_bed" and playmate.look != null:
+		head.material = playmate.look  # her bows are the colour of the ribbon she is wearing
+	node.add_child(quilt)
+	_refresh(index)
+
+
+func untuck(index: int) -> void:
+	if index < 0 or not is_tucked(index):
+		return
+	var node: Sprite2D = things[index]["node"]
+	for part in ["Sleeper", "Quilt"]:
+		var child := node.get_node_or_null(part)
+		if child != null:
+			node.remove_child(child)
+			child.queue_free()
+	node.texture = _tex(str(things[index]["data"]["t"]))
+	_refresh(index)
+
+
+## A sleeper breathes: her head rises and falls a little on the pillow. It settles into the
+## pillow with a small bounce when she first lies down.
+func _breathe() -> void:
+	for thing in things:
+		var head: Sprite2D = thing["node"].get_node_or_null("Sleeper")
+		if head == null:
+			continue
+		var age := clock - float(head.get_meta("since"))
+		var settle := (1.0 - Ui.pop(age / 0.45)) * -26.0
+		head.position = (head.get_meta("home") as Vector2) + Vector2(0.0, settle + sin(clock * 1.5) * 1.6)
+		head.rotation = sin(clock * 1.5 + 0.6) * 0.012
 
 
 func _toggle_sleep() -> void:
 	if sleep > 0:
 		# Waking up.
 		if place == "house" and sleep == 2 and _bed() >= 0:
-			var bed: Dictionary = things[_bed()]["data"]
-			at = Vector2(clampf(float(bed["x"]) + _half_width(_bed()) + 70.0, 120.0, ROOM.x - 120.0), clampf(float(bed["y"]) + 6.0, BACK + 24.0, _front()))
+			at = bedside(_bed())
 			goal = at
+			woke = 0.7
+			untuck(_bed())
+			game.sound.shout("adeline", "morning", 1.0, true)
 		sleep = 0
 		game.sound.play("pop", -6.0)
 		return
@@ -454,8 +568,9 @@ func _toggle_sleep() -> void:
 		return
 	selected = -1
 	sleep = 1
-	var bed: Dictionary = things[_bed()]["data"]
-	goal = Vector2(float(bed["x"]), clampf(float(bed["y"]) + 6.0, BACK + 24.0, _front()))
+	goal = bedside(_bed())
+	if playmate.here and _bed("little_bed") < 0:
+		_say("Her sister needs a bed too. It is in the tray.")
 
 
 # --- The bathroom ------------------------------------------------------------
@@ -1169,6 +1284,7 @@ func _process(delta: float) -> void:
 	note_time = maxf(note_time - delta, 0.0)
 	_layout()
 	night = move_toward(night, 1.0 if sleep == 2 else 0.0, delta * 1.6)
+	_breathe()
 	for bubble in foam:
 		bubble[1] = float(bubble[1]) - delta * 1.1
 	foam = foam.filter(func(b): return float(b[1]) > 0.0)
@@ -1203,24 +1319,21 @@ func _animate_adeline(delta: float) -> void:
 			pose["arm_lower"] = -18.0
 			pose["torso"] = 5.0
 	if place == "house" and sleep == 1 and to.length() <= 5.0:
-		sleep = 2  # she has reached her bed
-		game.sound.shout("adeline", "goodnight", 1.0, true)
+		sleep = 2  # she has reached her bed, and gets in
+		tuck(_bed())
+		game.sound.play("swish", -9.0, 0.0, 0.8)
+		game.sound.shout("adeline", "night_sis" if playmate.here else "goodnight", 1.0, true)
+	adeline.visible = not (place == "house" and sleep == 2 and is_tucked(_bed()))
+	if not adeline.visible:
+		return
+	woke = maxf(woke - delta, 0.0)
+	if woke > 0.0:
+		# Out of bed with a big stretch.
+		pose["arm_upper"] = -150.0 + sin(woke * 9.0) * 8.0
+		pose["arm_lower"] = -14.0
+		pose["torso"] = -4.0
 	var size := 2.3 * (_depth(at.y) * kid_size() if place == "house" else 1.0)
 	adeline.root_angle = 0.0
-	if place == "house" and sleep == 2 and _bed() >= 0:
-		# Lying on her bed, head on the pillow, breathing slowly.
-		var bed := _bed()
-		var flipped := bool(things[bed]["data"]["f"])
-		facing = -1 if flipped else 1
-		adeline.pose = { "arm_upper": 12.0, "arm_lower": 6.0, "torso": sin(clock * 1.4) * 1.2, "cloak_back": 0.0 }
-		adeline.root_angle = -PI / 2.0
-		adeline.root_offset = -adeline.rest_pos("torso")
-		adeline.apply()
-		size = 2.3 * _depth(float(things[bed]["data"]["y"])) * 0.92
-		adeline.position = Vector2(float(things[bed]["data"]["x"]) + (20.0 if flipped else -20.0), _top(bed) - 14.0)
-		adeline.scale = Vector2(size * facing, size)
-		adeline.z_index = things[bed]["node"].z_index + 2
-		return
 	var lift: float = pose["_lift"]
 	pose.erase("_lift")
 	adeline.pose = pose
@@ -1471,11 +1584,22 @@ func _draw_ui() -> void:
 	if night > 0.0:
 		# Night falls over the room, and little Z's drift up from the sleeper.
 		overlay.draw_rect(Rect2(Vector2.ZERO, s), Color(0.03, 0.05, 0.2, 0.6 * night))
+		if place == "house":
+			_draw_moonlight(s)
 		if sleep == 2:
-			var head := _to_screen(_on_spirit(Vector2(236.0, 24.0))) if place == "stable" else _to_screen(adeline.position + Vector2(-150.0 * facing, -70.0))
-			for i in 3:
-				var k := fmod(clock * 0.45 + i / 3.0, 1.0)
-				_text(head + Vector2(26.0 * k + 12.0 * sin(k * 6.0), -30.0 - 110.0 * k), "z", int(22.0 + 26.0 * k), Color(1.0, 1.0, 1.0, 1.0 - k))
+			# Z's from Spirit in her stable, or from each girl who is in her bed.
+			var heads: Array = []
+			if place == "stable":
+				heads.append(_to_screen(_on_spirit(Vector2(236.0, 24.0))))
+			else:
+				for thing in things:
+					var head: Sprite2D = thing["node"].get_node_or_null("Sleeper")
+					if head != null:
+						heads.append(_to_screen(stage.to_local(head.global_position)) + Vector2(0.0, -30.0))
+			for n in heads.size():
+				for i in 3:
+					var k := fmod(clock * 0.45 + i / 3.0 + n * 0.17, 1.0)
+					_text((heads[n] as Vector2) + Vector2(26.0 * k + 12.0 * sin(k * 6.0), -30.0 - 110.0 * k), "z", int(22.0 + 26.0 * k), Color(1.0, 1.0, 1.0, 1.0 - k))
 	overlay.draw_rect(Rect2(0.0, s.y - TRAY, s.x, TRAY), Color(0.12, 0.08, 0.06, 0.86))
 	for i in _tray_count():
 		var r := _cell_rect(i)
@@ -1494,6 +1618,29 @@ func _draw_ui() -> void:
 		overlay.draw_set_transform(Vector2(s.x / 2.0, s.y * 0.3 - 14.0) * (1.0 - grown), 0.0, Vector2(grown, grown))
 		_text(Vector2(0.0, s.y * 0.3), note, 44, Color(1.0, 0.92, 0.5, minf(note_time, 1.0)), HORIZONTAL_ALIGNMENT_CENTER, s.x)
 		overlay.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## The bedroom at night: moonlight falling in through the round window and lying on the
+## floor, and a warm glow from the bedside lamp, if there is one, left on as a night light.
+func _draw_moonlight(_s: Vector2) -> void:
+	if room != "bedroom":
+		return
+	var pane := _to_screen(Vector2(ROOM.x / 2.0, 250.0))
+	var pool := _to_screen(Vector2(ROOM.x / 2.0 + 150.0, minf(BACK + 96.0, _front() - 20.0)))
+	var k: float = stage.scale.x
+	var moon := Color(0.5, 0.68, 1.0)
+	overlay.draw_colored_polygon(PackedVector2Array([pane + Vector2(-150.0, -40.0) * k, pane + Vector2(150.0, 40.0) * k, pool + Vector2(240.0, 0.0) * k, pool + Vector2(-240.0, 0.0) * k]), Color(moon.r, moon.g, moon.b, 0.06 * night))
+	for ring in 4:
+		overlay.draw_set_transform(pool, 0.0, Vector2(1.0, 0.26))
+		overlay.draw_circle(Vector2.ZERO, (250.0 - ring * 44.0) * k, Color(moon.r, moon.g, moon.b, 0.04 * night))
+	overlay.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	for i in things.size():
+		if str(things[i]["data"]["t"]) == "bedside_lamp":
+			var lamp := _to_screen(Vector2(float(things[i]["data"]["x"]), float(things[i]["data"]["y"]) - _height(i) * 0.7))
+			var flicker := 1.0 + sin(clock * 2.3 + i) * 0.04
+			for ring in 6:
+				overlay.draw_circle(lamp, (170.0 - ring * 27.0) * k * flicker, Color(1.0, 0.66, 0.26, 0.07 * night))
+			overlay.draw_circle(lamp, 22.0 * k, Color(1.0, 0.9, 0.6, 0.5 * night))  # the shade itself, lit
 
 
 func _draw_house(s: Vector2) -> void:
@@ -1516,7 +1663,9 @@ func _draw_house(s: Vector2) -> void:
 	if things.is_empty() and note_time <= 0.0:
 		_text(Vector2(0.0, 216.0), "Tap something below to put it in the room.", 26, Color(1.0, 0.97, 0.8), HORIZONTAL_ALIGNMENT_CENTER, s.x)
 	elif selected < 0 and clock < 7.0 and note_time <= 0.0:
-		_text(Vector2(0.0, 216.0), "Drag things to move them. Small things can sit on the furniture. Tap the floor and Adeline walks there.", 21, Color(1.0, 0.97, 0.8), HORIZONTAL_ALIGNMENT_CENTER, s.x)
+		# Two short lines, kept clear of the buttons down the left side.
+		_text(Vector2(250.0, 204.0), "Drag things to move them. Small things can sit on the furniture.", 21, Color(1.0, 0.97, 0.8), HORIZONTAL_ALIGNMENT_CENTER, s.x - 500.0)
+		_text(Vector2(250.0, 232.0), "Tap the floor and Adeline walks there.", 21, Color(1.0, 0.97, 0.8), HORIZONTAL_ALIGNMENT_CENTER, s.x - 500.0)
 	if selected < 0 or selected >= things.size():
 		return
 	var node: Sprite2D = things[selected]["node"]

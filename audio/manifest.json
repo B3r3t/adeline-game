@@ -114,6 +114,12 @@
   "merry": [
    "a_merry.ogg"
   ],
+  "night_sis": [
+   "a_night_sis.ogg"
+  ],
+  "morning": [
+   "a_morning.ogg"
+  ],
   "see_foal": [
    "a_foal.ogg"
   ],
@@ -199,6 +205,12 @@
   ],
   "sister_shh": [
    "s_shh.ogg"
+  ],
+  "sister_night": [
+   "s_night.ogg"
+  ],
+  "sister_morning": [
+   "s_morning.ogg"
   ],
   "sister_made_it": [
    "s_made_it.ogg"
