@@ -1108,7 +1108,7 @@ const CARTS := [
 	{ "art": "cart_empty", "wheels": [[Vector2(193.0, 513.0), 88.0], [Vector2(472.0, 528.0), 72.0]], "hand": Vector2(440.0, 34.0), "shaft": Vector2(748.0, 497.0) },
 ]
 const BOAR_AHEAD := 262.0  # how far in front of the cart's middle the boar runs
-const CART_GAP := [[520.0, 420.0], [640.0, 900.0]]  # how far off the cart is at the start and by the end
+const CART_GAP := [[470.0, 400.0], [640.0, 900.0]]  # how far off the cart is at the start and by the end
 const THROW_EVERY := [[3.0, 4.4], [2.1, 3.2]]
 const THROW_TIME := [0.9, 1.2]  # seconds a turnip is in the air
 const CART_CLEAR := 520.0  # on the way home the cart is never nearer than this: the boar's nose is at Spirit's tail
