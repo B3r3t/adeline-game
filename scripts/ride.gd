@@ -13,6 +13,7 @@ extends Node2D
 const Season := preload("res://scripts/season.gd")
 const HorseScript := preload("res://scripts/horse.gd")
 const Scenery := preload("res://scripts/scenery.gd")
+const Look := preload("res://scripts/look.gd")
 
 const START_X := 8000.0
 const LENGTH := 14000.0
@@ -100,6 +101,11 @@ var countdown := 0.0  # seconds until a race starts: three, two, one, go
 var counted := 0
 var flight := 0.0  # how long the current time in the air has lasted
 var streak := 0  # rings collected in a row
+# Mission 5 is ridden here too: the chase after the goblins' cart, and the gallop home.
+var story := -1  # which of those this is (0 the chase, 1 the ride home), or -1 for neither
+var cart := {}  # the goblins' cart: its pictures and how it is going
+var mates: Array = []  # who rides with Adeline: her sister on the pony, and the foal
+var throw_in := 0.0  # seconds until the goblins throw their next turnip
 
 
 func clear() -> void:
@@ -113,11 +119,14 @@ func clear() -> void:
 	rivals.clear()
 	crowds.clear()
 	jumps.clear()
+	mates.clear()
+	cart = {}
 	shadow = null
 
 
-func start(number: int, race := false) -> void:
+func start(number: int, race := false, tale := -1) -> void:
 	clear()
+	story = tale
 	racing = race
 	rivals_home = 0
 	place = 0
@@ -313,6 +322,8 @@ func nominal_speed(x: float) -> float:
 func _build() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = (9000 if racing else 7000) + course
+	if story >= 0:
+		rng.seed = 5200 + story
 	roughness = minf(0.7 + 0.1 * (course - 1), 1.15)
 	hills = [
 		[90.0, TAU / rng.randf_range(1500.0, 1900.0), rng.randf() * TAU],
@@ -326,6 +337,10 @@ func _build() -> void:
 	if racing:
 		# A race is mostly jumps, with a few rings to earn bursts of speed.
 		kinds = ["fence", "bale", "log", "fence", "bale", "ring_low", "ring_mid", "ledge"]
+	if story == 0:
+		kinds = ["log", "bale", "log", "fence", "bale", "ledge"]
+	elif story == 1:
+		kinds = ["fence", "log", "bale", "fence", "ledge", "log", "bale", "fence"]
 	var plan: Array = []
 	var x := START_X + 950.0
 	var previous := ""
@@ -342,7 +357,7 @@ func _build() -> void:
 			x += 730.0 + 320.0
 		elif kind == "arc":
 			x += 300.0
-		x += rng.randf_range(560.0, 780.0) - 30.0 * minf(course - 1, 4.0)
+		x += rng.randf_range(560.0, 780.0) - 30.0 * minf(course - 1, 4.0) + (190.0 if story == 0 else 0.0)
 	finish_x = START_X + LENGTH - 300.0
 
 	_build_ground()
@@ -389,7 +404,7 @@ func _build() -> void:
 	var gate: Texture2D = Season.tex("res://art/props/finish.png")
 	var size := gate.get_size()
 	var split := size.x * 0.8
-	for near in [false, true]:
+	for near in ([] if story == 0 else [false, true]):
 		var part := Sprite2D.new()
 		part.texture = gate
 		part.region_enabled = true
@@ -400,6 +415,8 @@ func _build() -> void:
 		part.position = Vector2(finish_x + (middle - size.x / 2.0) * ART_SCALE * FINISH_SIZE, ground_y(finish_x) + 4.0)
 		part.z_index = 3 if near else 0
 		add_child(part)
+	if story >= 0:
+		_add_story()
 	if racing:
 		_add_rivals(rng)
 		game.toast("Racing %s, %s and %s!" % [RIDERS[0][1], RIDERS[1][1], RIDERS[2][1]])
@@ -880,6 +897,8 @@ func _physics_process(delta: float) -> void:
 			game.sound.play("crowd_cheer", -9.0, 0.03, 1.0, 0.6)
 	_run_rivals(delta)
 	_crowd_frame(delta)
+	if story >= 0:
+		_run_story(delta)
 	if holding():
 		return
 	boost_time = maxf(boost_time - delta, 0.0)
@@ -949,7 +968,14 @@ func on_touch(body: Node) -> void:
 ## Lets a piece go and shoves it with Spirit's own speed. From here on it is on its own:
 ## gravity, bounces, rolling and bumping into its neighbours are all the physics engine's work.
 func _knock(body: RigidBody2D, hit: Vector2) -> void:
-	if not is_instance_valid(body) or not body.freeze:
+	if not is_instance_valid(body):
+		return
+	if not body.freeze:
+		if body.has_meta("thrown"):
+			# A turnip she has run into is kicked on ahead.
+			body.linear_damp = 0.5
+			body.apply_central_impulse((hit * 0.8 + Vector2(0.0, -300.0)) * body.mass)
+			game.sound.play("thump", -6.0, 0.1, 1.4)
 		return
 	body.freeze = false
 	var shove := hit * randf_range(0.8, 1.0) + Vector2(0.0, -randf_range(140.0, 260.0))
@@ -965,6 +991,8 @@ func _knock(body: RigidBody2D, hit: Vector2) -> void:
 
 func _stumble() -> void:
 	stumbles += 1
+	if story == 1 and not cart.is_empty():
+		cart["surge"] = 1.6  # the goblins make up ground while she gathers herself
 	# Spirit gives up part of her speed to whatever she hit, then has to build it back.
 	rider.speed *= KNOCK_KEEPS
 	rider.vx *= KNOCK_KEEPS + 0.15
@@ -1040,6 +1068,13 @@ func _collect(item: Dictionary) -> void:
 func _finish() -> void:
 	finished = true
 	finish_time = 0.0
+	if story >= 0:
+		stars = 3 if stumbles <= 1 else (2 if stumbles <= 4 else 1)
+		if story == 1:
+			for side in [-150.0, 150.0]:
+				confetti(Vector2(finish_x + side, ground_y(finish_x) - 60.0))
+		game.mission5.ride_finished(story, stars)
+		return
 	var share := float(rings_got) / maxf(1.0, float(rings_total))
 	stars = 1
 	if share >= 0.5 and stumbles <= 3:
@@ -1054,3 +1089,358 @@ func _finish() -> void:
 	for side in [-150.0, 150.0]:
 		confetti(Vector2(finish_x + side, ground_y(finish_x) - 60.0))
 	game.on_ride_finished(course, stars)
+
+
+# --- Mission 5: the chase, and the ride home ------------------------------------------
+#
+# Both are ridden on a course like any other, with company. In the chase the goblins'
+# cart, pulled by a boar, rattles along ahead with the foal caged on it, and the goblin on
+# the back throws turnips, which bounce down in Spirit's way. On the ride home the foal
+# runs free in front, the empty cart comes after, and the turnips are lobbed overhead to
+# land in front. Her sister rides her pony alongside both times. A turnip is one more
+# thing to jump; hitting one costs a stumble, as a fence does, and nothing worse.
+
+const CART_ART := "res://art/m5/"
+# Measured on each cart picture: the middle of each wheel and how big round it is, and the
+# hand the turnip leaves from.
+const CARTS := [
+	{ "art": "cart_full", "wheels": [[Vector2(245.0, 340.0), 88.0], [Vector2(505.0, 355.0), 75.0]], "hand": Vector2(52.0, 80.0), "shaft": Vector2(748.0, 322.0) },
+	{ "art": "cart_empty", "wheels": [[Vector2(193.0, 513.0), 88.0], [Vector2(472.0, 528.0), 72.0]], "hand": Vector2(440.0, 34.0), "shaft": Vector2(748.0, 497.0) },
+]
+const BOAR_AHEAD := 262.0  # how far in front of the cart's middle the boar runs
+const CART_GAP := [[520.0, 420.0], [640.0, 900.0]]  # how far off the cart is at the start and by the end
+const THROW_EVERY := [[3.0, 4.4], [2.1, 3.2]]
+const THROW_TIME := [0.9, 1.2]  # seconds a turnip is in the air
+const CART_CLEAR := 520.0  # on the way home the cart is never nearer than this: the boar's nose is at Spirit's tail
+const THROW_LEAD := [300.0, 380.0]  # how far in front of where Spirit will be it comes down
+
+
+func _add_story() -> void:
+	for item in items:
+		if item["kind"] != "ring":
+			jumps.append(float(item["x"]))
+	jumps.sort()
+	_story_scenery()
+	_add_mate("sister", -185.0 if story == 0 else 170.0, 16.0)
+	if story == 1:
+		_add_mate("foal", 350.0, -20.0)
+	_add_cart()
+	throw_in = 3.4
+
+
+## What stands at the end: the gate of the goblin camp, or home with Mom and Dad waiting.
+func _story_scenery() -> void:
+	var gy := ground_y(finish_x)
+	if story == 0:
+		var gate: Texture2D = load(CART_ART + "camp_gate.png")
+		var size := gate.get_size()
+		var split := size.x * 0.8
+		var k := ART_SCALE * 1.32
+		for near in [false, true]:
+			var part := Sprite2D.new()
+			part.texture = gate
+			part.region_enabled = true
+			part.region_rect = Rect2(split, 0.0, size.x - split, size.y) if near else Rect2(0.0, 0.0, split, size.y)
+			part.scale = Vector2(k, k)
+			part.offset = Vector2(0.0, -size.y / 2.0)
+			var middle := (split + size.x) / 2.0 if near else split / 2.0
+			part.position = Vector2(finish_x + (middle - size.x / 2.0) * k, gy + 6.0)
+			part.z_index = 3 if near else 0
+			add_child(part)
+		for spot in [[-430.0, false], [330.0, true], [690.0, false], [1010.0, true]]:
+			var tent := _sprite("camp", finish_x + float(spot[0]))
+			tent.flip_h = spot[1]
+			tent.z_index = -1
+	else:
+		var home := _sprite("house", finish_x + 760.0)
+		home.z_index = -2
+		for who in [["mum", 300.0], ["dad", 372.0]]:
+			var parent := _sprite(str(who[0]), finish_x + float(who[1]))
+			parent.z_index = -1
+			parent.flip_h = true  # looking back up the road for the girls
+			cart[str(who[0])] = parent
+
+
+## Someone who rides along: her sister on the pony, or the foal running free. `want` is
+## where they like to be, measured from Spirit, and `lane` how much nearer the eye.
+func _add_mate(kind: String, want: float, lane: float) -> void:
+	var at := START_X + want
+	var who := { "position": Vector2(at, ground_y(at)), "velocity": Vector2.ZERO, "air": false, "pitch": 0.0, "facing": 1 }
+	var node := Node2D.new()
+	node.set_script(HorseScript)
+	node.game = game
+	node.wild = true
+	node.subject = who
+	if kind == "sister":
+		node.art = "res://art/pony"
+		node.rider_art = "res://art/sister"
+		node.seat_at = Vector2(-10.0, -29.0)
+		node.bit_at = Vector2(171.0, 74.0)
+		node.pommel_at = Vector2(96.0, 72.0)
+		node.hands_at = Vector2(13.0, -11.0)
+		node.step_rate = 0.056
+		node.hoof_pitch = 1.3
+		node.neck = { "strips": 12, "across": true, "at": Vector2(0.6, 0.52), "from": 0.5, "to": 0.72, "pose": "neck" }
+	else:
+		node.tack = false
+		node.step_rate = 0.042
+		node.hoof_pitch = 1.15
+	add_child(node)
+	node.state = "mounted"
+	node.z_index = 1 if lane > 0.0 else 0
+	if kind == "sister":
+		load("res://scripts/sister.gd").wear_hair(node.jockey, int(game.data.get("hair", 0)))
+	else:
+		Look.plain(node.rig, node.art)  # she is nobody's to dress yet
+		node.scale = Vector2(0.8, 0.8)
+	mates.append({ "kind": kind, "node": node, "who": who, "rider": _rider_at(at, 0.0), "want": want, "lane": lane, "next": 0 })
+
+
+func _run_mates(delta: float) -> void:
+	var asked := pace(0.0)
+	for mate in mates:
+		var r: Rider = mate["rider"]
+		var want: float = float(mate["want"]) + 26.0 * sin(run_time * 0.7 + float(mate["lane"]))
+		var target := asked * clampf(1.0 - (r.x - rider.x - want) / 700.0, 0.7, 1.35)
+		if finished:
+			# Home, or at the camp gate: they pull up where they belong beside her.
+			target = 0.0 if r.x >= finish_x + float(mate["want"]) * 0.6 + 40.0 else BASE_SPEED * 0.8
+		# They jump what she jumps: the fences and logs, and any turnip lying in the way.
+		var hop := false
+		var n: int = mate["next"]
+		if n < jumps.size() and float(jumps[n]) - r.x < r.speed * 0.34 + 24.0:
+			mate["next"] = n + 1
+			hop = true
+		for item in items:
+			if item["kind"] == "thrown" and item["landed"] and not item["done"] and not item.has(mate["kind"]):
+				var gap: float = float(item["x"]) - r.x
+				if gap > 0.0 and gap < r.speed * 0.3 + 30.0:
+					item[mate["kind"]] = true
+					hop = true
+		if hop and r.grounded:
+			jump(r)
+		step(r, delta, target)
+		var who: Dictionary = mate["who"]
+		who["position"] = Vector2(r.x, r.y + float(mate["lane"]))
+		who["velocity"] = Vector2(r.vx, r.vy)
+		who["air"] = not r.grounded
+		var lean := atan(slope(r.x))
+		if not r.grounded:
+			lean = clampf(atan2(r.vy, maxf(r.vx, 60.0)) * 0.45, -0.5, 0.5)
+		who["pitch"] = lerp_angle(float(who["pitch"]), lean, 1.0 - exp(-12.0 * delta))
+		mate["node"].carry(delta)
+
+
+func _add_cart() -> void:
+	var spec: Dictionary = CARTS[story]
+	var wheels: Array = spec["wheels"]
+	# The picture is hung from the point on the ground midway between its wheels.
+	var foot := Vector2((wheels[0][0].x + wheels[1][0].x) / 2.0, wheels[0][0].y + float(wheels[0][1]))
+	var root := Node2D.new()
+	root.z_index = 1 if story == 0 else 0
+	add_child(root)
+	var body := Sprite2D.new()
+	body.texture = load(CART_ART + str(spec["art"]) + ".png")
+	body.centered = false
+	body.scale = Vector2(ART_SCALE, ART_SCALE)
+	body.position = -foot * ART_SCALE
+	root.add_child(body)
+	var rims: Array = []
+	var wheel_art: Texture2D = load(CART_ART + "wheel.png")
+	for w in wheels:
+		var rim := Sprite2D.new()
+		rim.texture = wheel_art
+		var k: float = float(w[1]) * 2.0 / wheel_art.get_width() * ART_SCALE
+		rim.scale = Vector2(k, k)
+		rim.position = (w[0] - foot) * ART_SCALE
+		root.add_child(rim)
+		rims.append([rim, float(w[1]) * ART_SCALE])
+	var boar := Sprite2D.new()
+	boar.scale = Vector2(ART_SCALE, ART_SCALE)
+	boar.z_index = root.z_index
+	add_child(boar)
+	var ropes: Array = []
+	for style in [[5.0, Color(0.2, 0.12, 0.06)], [2.6, Color(0.78, 0.6, 0.36)]]:
+		var line := Line2D.new()
+		line.width = style[0]
+		line.default_color = style[1]
+		line.begin_cap_mode = Line2D.LINE_CAP_ROUND
+		line.end_cap_mode = Line2D.LINE_CAP_ROUND
+		line.z_index = root.z_index
+		add_child(line)
+		ropes.append(line)
+	var at := START_X + (float(CART_GAP[0][0]) if story == 0 else -float(CART_GAP[1][0]))
+	var keep := cart  # Mom and Dad were put in it by the scenery
+	cart = { "root": root, "body": body, "rims": rims, "boar": boar, "ropes": ropes, "strides": [load(CART_ART + "boar_1.png"), load(CART_ART + "boar_2.png")],
+		"x": at, "speed": 0.0, "roll": 0.0, "foot": foot, "hand": spec["hand"], "shaft": spec["shaft"], "surge": 0.0, "gone": false, "grunt": 2.0 }
+	for key in keep:
+		cart[key] = keep[key]
+	_place_cart(0.0)
+
+
+func _run_story(delta: float) -> void:
+	_run_mates(delta)
+	var gap: float = float(cart["x"]) - rider.x  # in front of her in the chase, behind on the way home
+	var along := clampf((rider.x - START_X) / (finish_x - START_X), 0.0, 1.0)
+	var asked := pace(0.0)
+	var target := asked
+	if story == 0:
+		var want := lerpf(float(CART_GAP[0][0]), float(CART_GAP[0][1]), along)
+		# It goes at about Spirit's own pace, so it is never out of sight, a stumble or no.
+		target = minf(asked, rider.speed * 1.1 + 50.0) * clampf(1.0 + (want - gap) / 650.0, 0.74, 1.3)
+		if float(cart["x"]) > finish_x + 560.0:
+			target = 0.0  # in through the gate, and stopped among the tents
+		if not cart["gone"] and float(cart["x"]) > finish_x:
+			cart["gone"] = true
+			game.sound.play("goblin_taunt", -6.0)
+	else:
+		cart["surge"] = maxf(float(cart["surge"]) - delta, 0.0)
+		var want := lerpf(float(CART_GAP[1][0]), float(CART_GAP[1][1]), along * along) - (90.0 if float(cart["surge"]) > 0.0 else 0.0)
+		target = asked * clampf(1.0 + (-gap - want) / 600.0, 0.7, 1.32)
+		if float(cart["x"]) > finish_x - 620.0:
+			target = 0.0  # they dare not come any nearer the farm
+			if not cart["gone"]:
+				cart["gone"] = true
+				game.sound.play("goblin_hurt", -6.0)
+	cart["speed"] = move_toward(float(cart["speed"]), target, (900.0 if target <= 0.0 else 520.0) * delta)
+	if story == 1 and float(cart["x"]) + float(cart["speed"]) * delta > rider.x - CART_CLEAR:
+		# Close enough to snap at Spirit's tail, and no closer.
+		cart["speed"] = minf(float(cart["speed"]), maxf((rider.x - CART_CLEAR - float(cart["x"])) / maxf(delta, 0.001), rider.speed * 0.5))
+	_place_cart(delta)
+	# Mom and Dad wave them in.
+	if story == 1 and cart.has("mum"):
+		for key in ["mum", "dad"]:
+			var parent: Sprite2D = cart[key]
+			var near := clampf(1.0 - (finish_x - rider.x) / 900.0, 0.0, 1.0)
+			parent.position.y = ground_y(parent.position.x) + 4.0 - absf(sin(run_time * 7.0 + (0.0 if key == "mum" else 1.3))) * 14.0 * near
+	# The turnips.
+	for item in items:
+		if item["kind"] != "thrown":
+			continue
+		var node = item["node"]
+		if node == null or not is_instance_valid(node):
+			continue
+		item["x"] = node.position.x if item["landed"] else maxf(node.position.x, rider.x + 1.0)
+	if finished or float(cart["speed"]) <= 0.0:
+		return
+	if story == 0 and gap > 640.0 and randf() < delta * 0.4:
+		game.sound.shout("sister", "sister_faster", 1.0)  # falling behind
+	cart["grunt"] = float(cart["grunt"]) - delta
+	if float(cart["grunt"]) <= 0.0:
+		cart["grunt"] = randf_range(3.5, 6.0)
+		if absf(gap) < 800.0:
+			game.sound.play("boar", -12.0, 0.1)
+	throw_in -= delta
+	if throw_in <= 0.0:
+		throw_in = randf_range(float(THROW_EVERY[story][0]), float(THROW_EVERY[story][1]))
+		_throw()
+
+
+## Puts the cart, its wheels, the boar and the traces where they are on the hills.
+func _place_cart(delta: float) -> void:
+	var moved: float = float(cart["speed"]) * delta
+	cart["x"] = float(cart["x"]) + moved
+	cart["roll"] = float(cart["roll"]) + moved
+	var x: float = cart["x"]
+	var root: Node2D = cart["root"]
+	# It sits on its two wheels, so it tips as the ground does between them.
+	var reach := 62.0
+	var back := Vector2(x - reach, ground_y(x - reach))
+	var front := Vector2(x + reach, ground_y(x + reach))
+	var rattle := sin(float(cart["roll"]) * 0.11) * 1.6 + sin(float(cart["roll"]) * 0.047) * 1.2
+	root.position = (back + front) / 2.0 + Vector2(0.0, rattle * clampf(float(cart["speed"]) / 300.0, 0.0, 1.0))
+	root.rotation = (front - back).angle() + rattle * 0.004
+	for rim in cart["rims"]:
+		rim[0].rotation = float(cart["roll"]) / float(rim[1])
+	# The boar gallops in front: two pictures, turn and turn about, and a bound in each.
+	var boar: Sprite2D = cart["boar"]
+	var bx := x + BOAR_AHEAD
+	var stride := fmod(float(cart["roll"]), 150.0) / 150.0
+	var going: bool = absf(float(cart["speed"])) > 30.0
+	var tex: Texture2D = cart["strides"][0 if (stride < 0.5 or not going) else 1]
+	boar.texture = tex
+	boar.offset = Vector2(0.0, -tex.get_height() / 2.0)
+	boar.position = Vector2(bx, ground_y(bx) + 4.0 - (absf(sin(stride * TAU)) * 13.0 if going else 0.0))
+	boar.rotation = atan(slope(bx)) + (sin(stride * TAU) * 0.06 if going else 0.0)
+	# Two traces from its harness back to the shaft.
+	var shaft: Vector2 = root.to_global((cart["shaft"] - cart["foot"]) * ART_SCALE) - global_position
+	var collar := boar.position + Vector2(-34.0, -58.0)
+	for line in cart["ropes"]:
+		line.points = PackedVector2Array([shaft, (shaft + collar) / 2.0 + Vector2(0.0, 5.0), collar])
+
+
+## A turnip from the cart. It is thrown so as to come down a little way in front of where
+## Spirit will be by then, so there is always time to see it and jump.
+func _throw() -> void:
+	var lead := float(THROW_LEAD[story])
+	if story == 0:
+		lead = minf(lead, cart_gap() - 215.0)  # behind the cart, never under it
+	var lands := rider.x + rider.speed * float(THROW_TIME[story]) + lead
+	if lands > finish_x - 500.0:
+		return
+	for j in jumps:
+		if absf(float(j) - lands) < 300.0:
+			throw_in = 0.5  # too near a fence: wait for clear ground
+			return
+	var root: Node2D = cart["root"]
+	var from: Vector2 = root.to_global((cart["hand"] - cart["foot"]) * ART_SCALE) - global_position
+	var t := float(THROW_TIME[story])
+	var g := float(ProjectSettings.get_setting("physics/2d/default_gravity"))
+	var to := Vector2(lands, ground_y(lands) - 18.0)
+	var body := RigidBody2D.new()
+	body.position = from
+	body.collision_layer = 0  # it can only be run into once it is down
+	body.collision_mask = 1
+	body.mass = 1.2
+	body.contact_monitor = true
+	body.max_contacts_reported = 2
+	var material := PhysicsMaterial.new()
+	material.friction = 0.8
+	material.bounce = 0.32
+	body.physics_material_override = material
+	var shape := CircleShape2D.new()
+	shape.radius = 15.0
+	var col := CollisionShape2D.new()
+	col.shape = shape
+	body.add_child(col)
+	var cabbage := story == 1 and randf() < 0.4
+	var sprite := Sprite2D.new()
+	sprite.texture = load(CART_ART + ("cabbage.png" if cabbage else "turnip.png"))
+	var k := 38.0 / sprite.texture.get_width()
+	sprite.scale = Vector2(k, k)
+	body.add_child(sprite)
+	body.linear_velocity = Vector2((to.x - from.x) / t, (to.y - from.y) / t - 0.5 * g * t)
+	body.angular_velocity = randf_range(5.0, 9.0) * (1.0 if story == 1 else -1.0)
+	var index := items.size()
+	body.set_meta("item", index)
+	body.set_meta("thrown", true)
+	body.z_index = 2
+	add_child(body)
+	items.append({ "kind": "thrown", "x": rider.x + 1.0, "node": body, "done": false, "hit": false, "landed": false })
+	body.body_entered.connect(func(_other): _thrown_down(index))
+	game.sound.play("whoosh", -12.0, 0.1, 1.5)
+	if randf() < 0.45:
+		game.sound.shout("sister", "sister_turnip", 1.0)
+	elif randf() < 0.5:
+		game.sound.play("goblin_taunt", -12.0, 0.1)
+
+
+## A turnip touches the ground: from now on it is in the way, and it soon stops rolling.
+func _thrown_down(index: int) -> void:
+	var item: Dictionary = items[index]
+	var body = item["node"]
+	if item["landed"] or body == null or not is_instance_valid(body):
+		return
+	item["landed"] = true
+	body.set_deferred("collision_layer", PIECES)
+	body.linear_damp = 3.6
+	body.angular_damp = 2.5
+	# Most of its speed along the ground goes into the bounce, so it stays about where it fell.
+	body.apply_central_impulse.call_deferred(Vector2(-body.linear_velocity.x * 0.72 * body.mass, 0.0))
+	_dust(body.position + Vector2(0.0, 14.0), 0.6)
+	game.sound.play("thump", -9.0, 0.1, 1.5)
+
+
+## How far off the cart is, for the heads-up display: positive in front of her.
+func cart_gap() -> float:
+	return float(cart["x"]) - rider.x if not cart.is_empty() else 0.0

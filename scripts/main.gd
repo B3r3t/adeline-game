@@ -20,6 +20,7 @@ const Mission3Script := preload("res://scripts/mission3.gd")
 const SkyScript := preload("res://scripts/sky.gd")
 const MiniScript := preload("res://scripts/mini.gd")
 const Mission4Script := preload("res://scripts/mission4.gd")
+const Mission5Script := preload("res://scripts/mission5.gd")
 const ShopScript := preload("res://scripts/shop.gd")
 const Look := preload("res://scripts/look.gd")
 const SceneryScript := preload("res://scripts/scenery.gd")
@@ -101,6 +102,9 @@ var indoors = null  # the living room and the stable
 var mini = null  # the farm games
 var shop = null  # Merlin's shop
 var mission4 = null  # the mission where the little sister is the hero
+var mission5 = null  # the rescue of the foal
+var cutscene = null  # the film that opens it
+var secret := []  # when the build number on the title screen was last tapped
 var place_action := ""  # a building Adeline is standing at: house or stable
 var zoom := CAMERA_ZOOM
 var merlin: Sprite2D
@@ -243,6 +247,10 @@ func _ready() -> void:
 	mission4.set_script(Mission4Script)
 	mission4.game = self
 	add_child(mission4)
+	mission5 = Node.new()
+	mission5.set_script(Mission5Script)
+	mission5.game = self
+	add_child(mission5)
 	layer.move_child(mini, hud.get_index())  # under the menu button and the speech box
 	# Snow, at Christmas, over the scene but under everything that is read or pressed.
 	var snow := Control.new()
@@ -257,6 +265,12 @@ func _ready() -> void:
 	curtain.game = self
 	curtain.z_index = 4090
 	layer.add_child(curtain)
+	cutscene = Control.new()
+	cutscene.set_script(preload("res://scripts/cutscene.gd"))
+	cutscene.game = self
+	cutscene.z_index = 4040  # over the scene, under the menu and the speech box
+	layer.add_child(cutscene)
+	layer.move_child(cutscene, hud.get_index())
 
 	# Everything in the world stops when a menu is open. The menu itself, drawn by the
 	# heads-up display, and the sound do not.
@@ -441,7 +455,7 @@ func _add_wall(rect: Rect2) -> void:
 # --- Saved progress ---------------------------------------------------------
 
 func _default_data() -> Dictionary:
-	return { "m1": "available", "cleared": 0, "shield": false, "checkpoint_x": START_X, "practice_round": 1, "ride_course": 1, "ride_stars": {}, "race_course": 1, "race_stars": {}, "ribbon": 0, "hair": 0, "m2": "available", "m2_step": 0, "m2_thanked": false, "m3": "available", "m3_step": 0, "m3_clues": 0, "m3_thanked": false, "m4": "available", "m4_part": 0, "mount": "spirit", "sky_course": 1, "sky_stars": {}, "mini_stars": {}, "advent": { "year": 0, "days": [] }, "purse": -1, "owned": [], "foal": { "name": "", "days": 0, "seen": 0, "last": 0, "day": 0, "milk": 0.0, "brush": 0.0, "love": 0.0 }, "look": { "cloak": "purple", "blanket": "purple", "hat": "", "neck": "" } }
+	return { "m1": "available", "cleared": 0, "shield": false, "checkpoint_x": START_X, "practice_round": 1, "ride_course": 1, "ride_stars": {}, "race_course": 1, "race_stars": {}, "ribbon": 0, "hair": 0, "m2": "available", "m2_step": 0, "m2_thanked": false, "m3": "available", "m3_step": 0, "m3_clues": 0, "m3_thanked": false, "m4": "available", "m4_part": 0, "m5": "locked", "m5_part": 0, "mount": "spirit", "sky_course": 1, "sky_stars": {}, "mini_stars": {}, "advent": { "year": 0, "days": [] }, "purse": -1, "owned": [], "foal": { "name": "", "days": 0, "seen": 0, "last": 0, "day": 0, "milk": 0.0, "brush": 0.0, "love": 0.0 }, "look": { "cloak": "purple", "blanket": "purple", "hat": "", "neck": "" } }
 
 
 func has_save() -> bool:
@@ -659,7 +673,7 @@ func _update_limits() -> void:
 
 
 func input_locked() -> bool:
-	return mode == "title" or mode == "games" or mode == "shop" or mode == "mini" or mode == "house" or mode == "stable" or mode == "sky" or dialog.active or defeated or (mode == "ride" and ride.finished) or (mode == "play" and (sister.busy() or mission2.fading()))
+	return mode == "title" or mode == "film" or mode == "games" or mode == "shop" or mode == "mini" or mode == "house" or mode == "stable" or mode == "sky" or dialog.active or defeated or (mode == "ride" and ride.finished) or (mode == "play" and (sister.busy() or mission2.fading()))
 
 
 ## A little cloud of dust on the ground.
@@ -1035,6 +1049,7 @@ func _show_missions() -> void:
 		var n := int(data["practice_round"])
 		rows.append({ "id": "practice", "label": "Practice fight: %d goblin%s" % [n, "" if n == 1 else "s"], "status": "Ready", "enabled": true })
 	rows.insert(3, mission4.row())
+	rows.insert(4, mission5.row())
 	rows.append({ "id": "shop", "label": "Merlin's shop", "status": "%d stars to spend" % int(data["purse"]), "enabled": true })
 	dialog.choose("Merlin's missions", rows, _on_mission_picked)
 
@@ -1044,6 +1059,8 @@ func _on_mission_picked(id: String) -> void:
 		shop.open()
 	elif id == "m4":
 		mission4.picked()
+	elif id == "m5":
+		mission5.picked()
 	elif id == "m1":
 		data["m1"] = "active"
 		_update_limits()
@@ -1116,6 +1133,8 @@ func objective() -> String:
 		return mission2.objective()
 	if data["m3"] == "active":
 		return mission3.objective()
+	if data["m5"] == "active":
+		return "Merlin knows where the goblins went"
 	if data["m4"] == "active":
 		return "Merlin knows the way to the burrow"
 	if data["m2"] == "available" or data["m3"] == "available" or data["m4"] == "available":
@@ -1326,7 +1345,9 @@ func _tap_menu(pos: Vector2) -> void:
 			go_title()
 		"games":
 			close_menu()
-			if mini.story >= 0:
+			if mini.story >= 2:
+				mission5.leave()
+			elif mini.story >= 0:
 				mission4.leave()
 			else:
 				mini.open_list()
@@ -1439,6 +1460,27 @@ func start_ride(number: int, race := false) -> void:
 	sound.play("whinny", -6.0)
 
 
+## A riding part of Mission 5: the chase after the goblins' cart (0) or the gallop home (1).
+## It is always ridden on Spirit, and a little further back, to see the cart as well.
+func start_story_ride(part: int) -> void:
+	_place_player()
+	set_mount("spirit")
+	mode = "ride"
+	new_game_armed = false
+	zoom = 0.9
+	camera.zoom = Vector2(zoom, zoom)
+	player.reset(Vector2(ride.START_X, GROUND_Y))
+	player.min_x = ride.START_X - 200.0
+	player.max_x = ride.START_X + ride.LENGTH + 300.0
+	horse.place(ride.START_X)
+	player.mounted = true
+	horse.set_mounted(true)
+	ride.start(1 if part == 0 else 4, false, part)
+	_update_camera(0.0, true)
+	sound.shout("adeline", "after_them" if part == 0 else "lets_ride", 1.0, true)
+	sound.play("whinny", -6.0)
+
+
 # --- The sky ride -----------------------------------------------------------------
 
 ## Up into the sky on the unicorn, with her little sister on board. `story` is true for the
@@ -1522,6 +1564,16 @@ func _unhandled_input(event: InputEvent) -> void:
 			open_menu("settings")
 		elif shop_rect().has_point(pos):
 			shop.open()
+		elif pos.x > get_viewport_rect().size.x - 150.0 and pos.y < 64.0:
+			# Five quick taps on the build number show the foal's rescue from start to finish
+			# without touching the save: a way for Mom or Dad to see it before the day comes.
+			secret.append(clock)
+			secret = secret.filter(func(t): return clock - t < 3.0)
+			if secret.size() >= 5:
+				secret.clear()
+				mode = "play"
+				_place_player()
+				mission5.preview()
 		else:
 			for i in GAMES.size():
 				if card_rect(i).has_point(pos):
@@ -1546,6 +1598,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				start_sky(sky.course + 1)
 		else:
 			sky.tap()
+	elif mode == "ride" and ride.story >= 0:
+		if ride.finished and ride.finish_time >= 1.6 and not dialog.active:
+			mission5.ride_next()
 	elif mode == "ride":
 		if ride.finished and ride.finish_time >= 0.8 and has_pos:
 			if again_rect().has_point(pos):
@@ -1586,7 +1641,7 @@ func _camera_target() -> Vector2:
 		return sky.camera_target(view)
 	if mode == "ride":
 		# On the course Spirit sits toward the left so the next jump is in view early.
-		x = player.position.x + view.x * 0.24
+		x = player.position.x + view.x * (0.05 if ride.story == 1 else (0.32 if ride.story == 0 else 0.24))  # on the way home the goblins behind are kept in view
 		x = clampf(x, ride.START_X - 300.0 + view.x / 2.0, ride.START_X + ride.LENGTH + 500.0 - view.x / 2.0)
 		# Follow the hills, looking at the ground a little ahead of Spirit rather than at her jumps.
 		return Vector2(x, ride.ground_y(player.position.x + 140.0) - 0.26 * view.y)
@@ -1633,7 +1688,10 @@ func _set_the_mood() -> void:
 			if not encounter.is_empty():
 				tune = "fight"
 		"ride":
-			tune = "ride"
+			tune = "fight" if ride.story == 1 else "ride"
+		"film":
+			tune = ""  # the film has its own music
+			air = ""
 		"sky":
 			tune = "sky" if sky.high_up() else "home"
 			air = "wind" if sky.high_up() else "birds"
@@ -1649,7 +1707,7 @@ func _set_the_mood() -> void:
 				tune = "cozy"
 				air = ""
 			elif mini.story >= 0:
-				tune = "sneak"  # creeping about under the hill
+				tune = "sneak"  # creeping about under the hill, or through the camp
 				air = ""
 	if Season.festive():
 		# Christmas has tunes of its own, and the birds have flown south.

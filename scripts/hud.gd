@@ -148,7 +148,7 @@ func _draw_screen(s: Vector2) -> void:
 	if game.mode == "title":
 		_draw_title(s)
 		return
-	if game.mode == "games" or game.mode == "shop":
+	if game.mode == "games" or game.mode == "shop" or game.mode == "film":
 		return
 	if not game.dialog.active:
 		# The menu button: two bars, as on a music player.
@@ -233,6 +233,9 @@ func _draw_screen(s: Vector2) -> void:
 
 func _draw_ride(s: Vector2) -> void:
 	var r = game.ride
+	if r.story >= 0:
+		_draw_ride_story(s)
+		return
 	var places := ["1st", "2nd", "3rd", "4th"]
 	_text(Vector2(40.0, 62.0), ("Race %d" if r.racing else "Course %d") % r.course, 26, Color(1.0, 0.92, 0.5))
 	if r.racing:
@@ -282,6 +285,47 @@ func _draw_ride(s: Vector2) -> void:
 		_text(Vector2(panel.position.x, panel.position.y + 262.0), "+%d to spend at Merlin's shop" % game.earned, 20, Color(1.0, 0.9, 0.5), HORIZONTAL_ALIGNMENT_CENTER, panel.size.x)
 		_button(game.again_rect(), "Race again" if r.racing else "Ride again", 28, Color(0.25, 0.4, 0.75, 0.95))
 		_button(game.next_rect(), "Next race" if r.racing else "Next course", 28, Color(0.3, 0.6, 0.35, 0.95))
+
+
+## A riding part of Mission 5: the chase after the goblins' cart, or the gallop home.
+func _draw_ride_story(s: Vector2) -> void:
+	var r = game.ride
+	var home: bool = r.story == 1
+	_text(Vector2(40.0, 62.0), "Run for home!" if home else "After them!", 26, Color(1.0, 0.92, 0.5))
+	_text(Vector2(40.0, 98.0), "Boost", 18, Color.WHITE)
+	for i in 3:
+		var cell := Rect2(104.0 + i * 46.0, 84.0, 40.0, 14.0)
+		draw_rect(cell, Color(0.0, 0.0, 0.0, 0.35))
+		draw_rect(Rect2(cell.position, Vector2(cell.size.x * clampf(r.boost * 3.0 - i, 0.0, 1.0), cell.size.y)), Color(1.0, 0.85, 0.2))
+		draw_rect(cell, Color(1.0, 1.0, 1.0, 0.6), false, 1.5)
+	# How far along the way Spirit is, and where the goblins' cart is on it.
+	var bar := Rect2(s.x / 2.0 - 220.0, 76.0, 440.0, 10.0)
+	var span: float = r.finish_x - r.START_X
+	var done := clampf((game.player.position.x - r.START_X) / span, 0.0, 1.0)
+	draw_rect(bar, Color(0.0, 0.0, 0.0, 0.3))
+	draw_rect(Rect2(bar.position, Vector2(bar.size.x * done, bar.size.y)), Color(1.0, 0.85, 0.2))
+	var them := clampf((game.player.position.x + r.cart_gap() - r.START_X) / span, 0.0, 1.0)
+	draw_circle(Vector2(bar.position.x + bar.size.x * them, bar.get_center().y), 9.0, Color(0.1, 0.2, 0.05, 0.7))
+	draw_circle(Vector2(bar.position.x + bar.size.x * them, bar.get_center().y), 7.0, Color(0.62, 0.84, 0.2))
+	_text(Vector2(0.0, 58.0), "The goblins are right behind!" if home else "Don't lose the cart!", 24, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, s.x)
+	if not r.finished and r.run_time < 7.0:
+		var tip := "Jump the fences, the logs and whatever the goblins throw. Get everyone home!" if home else "Tap JUMP for logs, bales and flying turnips. BOOST gives a burst of speed."
+		_text(Vector2(0.0, 132.0), tip, 21, Color(1.0, 0.97, 0.8), HORIZONTAL_ALIGNMENT_CENTER, s.x)
+	if r.finished and r.finish_time >= 0.8 and not game.dialog.active:
+		var panel := Rect2(s.x / 2.0 - 340.0, s.y * 0.2, 680.0, 330.0)
+		var age := _age("story ride done")
+		_pop(panel.get_center(), age)
+		Ui.panel(self, panel)
+		_text(Vector2(panel.position.x, panel.position.y + 64.0), "Home! Everyone is safe." if home else "They went into their camp!", 40, Color(1.0, 0.92, 0.5), HORIZONTAL_ALIGNMENT_CENTER, panel.size.x)
+		_settle()
+		_stars(Vector2(s.x / 2.0, panel.position.y + 138.0), r.stars, age)
+		_pop(panel.get_center(), age)
+		_text(Vector2(panel.position.x, panel.position.y + 222.0), "Bumps %d" % r.stumbles, 24, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, panel.size.x)
+		if game.earned > 0:
+			_text(Vector2(panel.position.x, panel.position.y + 256.0), "+%d to spend at Merlin's shop" % game.earned, 20, Color(1.0, 0.9, 0.5), HORIZONTAL_ALIGNMENT_CENTER, panel.size.x)
+		if r.finish_time >= 1.6:
+			_text(Vector2(panel.position.x, panel.position.y + 298.0), "Tap to go on", 22, Color(1.0, 1.0, 1.0, 0.6 + 0.4 * sin(game.clock * 5.0)), HORIZONTAL_ALIGNMENT_CENTER, panel.size.x)
+		_settle()
 
 
 ## A feather: what the unicorn has left before she tumbles out of the sky.

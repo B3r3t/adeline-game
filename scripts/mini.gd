@@ -35,6 +35,8 @@ const LIST := [
 const STORY := [
 	{ "id": "burrow", "name": "The goblin burrow", "scene": "burrow", "script": preload("res://scripts/mini_sneak.gd") },
 	{ "id": "den", "name": "The chief's den", "scene": "den", "script": preload("res://scripts/mini_key.gd") },
+	# and the middle part of Mission 5 (mission5.gd), which is given stars as the rides either side of it are
+	{ "id": "camp", "name": "The goblin camp", "scene": "camp", "script": preload("res://scripts/mini_camp.gd") },
 ]
 
 var game = null
@@ -174,7 +176,10 @@ func close() -> void:
 
 
 func _told(part: int) -> void:
-	game.mission4.part_done(part)
+	if part >= 2:
+		game.mission5.camp_done(stars)
+	else:
+		game.mission4.part_done(part)
 
 
 ## Called by a game when it is over.
@@ -184,6 +189,7 @@ func finish(won: int, line: String) -> void:
 	if story >= 0:
 		# A part of the mission: no stars, the story goes on.
 		state = "told"
+		stars = clampi(won, 1, 3)
 		_told.call_deferred(story)  # once this frame is over: the scene is about to be taken down
 		return
 	state = "done"

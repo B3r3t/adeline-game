@@ -15,6 +15,11 @@ extends Node
 ## The first time Adeline meets her she is given a name, from a few to choose from. A day
 ## of care also pays a star into the purse for Merlin's shop.
 ##
+## When she is grown there is one more thing: her day out in the meadow, which is how
+## Mission 5 begins (scripts/mission5.gd). A button over her head takes her there. While
+## the goblins have her, her place in the straw is empty. Once she is rescued she is home
+## for good, and is looked after every day just as before, with an apple instead of a bottle.
+##
 ## This is a child of the indoors scene and uses its stable, as the kitchen uses the house.
 
 const Ui := preload("res://scripts/ui.gd")
@@ -97,6 +102,10 @@ func _new_day() -> void:
 func opened() -> void:
 	closed()
 	if inn.place != "stable":
+		return
+	if game.mission5.away():
+		# The goblins have her.
+		inn._say("The goblins have %s!" % str(kept()["name"]))
 		return
 	if art.is_empty():
 		for name in POSES:
@@ -288,10 +297,37 @@ func _name_rect(i: int) -> Rect2:
 	return Rect2(p.position.x + 30.0 + (i % 3) * 204.0, p.position.y + 150.0 + (i / 3) * 84.0, 192.0, 68.0)
 
 
+## Grown, and not yet been out: is the way to the meadow on offer just now?
+func meadow_offered() -> bool:
+	return sprite != null and is_instance_valid(sprite) and not naming and grew <= 0.0 and inn.sleep == 0 and game.mission5.ready_for_meadow()
+
+
+func _plate_rect(s: Vector2) -> Rect2:
+	var top: Vector2 = inn._to_screen(Vector2(x, _box().position.y))
+	var wide := 236.0
+	return Rect2(clampf(top.x - wide / 2.0, 12.0, s.x - wide - 12.0), maxf(top.y - 104.0, 190.0), wide, 90.0)
+
+
+## The button stays put under the bedtime button: she wanders, and a button should not.
+func meadow_rect() -> Rect2:
+	return Rect2(inn.get_viewport_rect().size.x - 236.0, 190.0, 212.0, 56.0)
+
+
+## A touch in the stable, offered to her first. True if it was the button to the meadow.
+func pressed(pos: Vector2) -> bool:
+	if clock > 0.8 and meadow_offered() and meadow_rect().has_point(pos):
+		game.sound.play("chime", -5.0)
+		game.mission5.meadow()
+		return true
+	return false
+
+
 func _input(event: InputEvent) -> void:
-	if not naming or inn == null or inn.place != "stable" or game.menu != "":
+	if inn == null or inn.place != "stable" or game.mode != "stable" or game.menu != "":
 		return
 	if not (event is InputEventScreenTouch):
+		return
+	if not naming:
 		return
 	inn.get_viewport().set_input_as_handled()  # nothing else in the stable until she has a name
 	if not event.pressed or clock < 0.6:
@@ -311,6 +347,14 @@ func _input(event: InputEvent) -> void:
 # --- What is drawn over the stable ------------------------------------------------------
 
 func draw_ui(s: Vector2) -> void:
+	if inn.place == "stable" and game.mission5.away():
+		# Her empty place in the straw.
+		var gone: Vector2 = inn._to_screen(Vector2(AT.x + 40.0, AT.y - 170.0))
+		var note := Rect2(clampf(gone.x - 130.0, 12.0, s.x - 272.0), gone.y, 260.0, 66.0)
+		Ui.plate(inn.overlay, note, Color(0.09, 0.11, 0.24, 0.78))
+		inn._text(Vector2(note.position.x, note.position.y + 27.0), "%s is with the goblins" % str(kept()["name"]), 19, Color(1.0, 0.95, 0.75), HORIZONTAL_ALIGNMENT_CENTER, note.size.x)
+		inn._text(Vector2(note.position.x, note.position.y + 52.0), "Merlin knows the way.", 17, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, note.size.x)
+		return
 	if sprite == null or not is_instance_valid(sprite):
 		return
 	var on: Control = inn.overlay
@@ -326,9 +370,12 @@ func draw_ui(s: Vector2) -> void:
 		return
 	# A little plate over her: her name, how far along she is, and what she still wants.
 	var box := _box()
-	var top: Vector2 = inn._to_screen(Vector2(x, box.position.y))
-	var wide := 236.0
-	var plate := Rect2(clampf(top.x - wide / 2.0, 12.0, s.x - wide - 12.0), maxf(top.y - 104.0, 190.0), wide, 90.0)
+	var plate := _plate_rect(s)
+	if meadow_offered():
+		# Grown up, and never yet out of the stable: the way to her day in the meadow.
+		var beat := 0.5 + 0.5 * sin(clock * 4.0)
+		var r := meadow_rect().grow(beat * 3.0)
+		Ui.button(on, inn.font, r, "To the meadow!", 22, Color(0.24, 0.62, 0.34, 0.97))
 	Ui.plate(on, plate, Color(0.09, 0.11, 0.24, 0.78))
 	var days := int(k["days"])
 	var line := "%s   day %d of %d" % [str(k["name"]), mini(days + 1, GROWN), GROWN] if days < GROWN else "%s   all grown up" % str(k["name"])
@@ -340,7 +387,8 @@ func draw_ui(s: Vector2) -> void:
 		for i in NEEDS.size():
 			var cx := plate.position.x + 42.0 + i * 76.0
 			var share := clampf(float(k[NEEDS[i][0]]), 0.0, 1.0)
-			inn._fit(inn._tex(str(NEEDS[i][1])), Rect2(cx - 16.0, plate.position.y + 34.0, 32.0, 32.0))
+			var picture := "apple" if (i == 0 and days >= GROWN) else str(NEEDS[i][1])  # a grown horse eats; she is done with bottles
+			inn._fit(inn._tex(picture), Rect2(cx - 16.0, plate.position.y + 34.0, 32.0, 32.0))
 			inn._meter(Rect2(cx - 28.0, plate.position.y + 70.0, 56.0, 10.0), share, Color(0.45, 0.9, 0.5) if share >= 1.0 else Color(1.0, 0.8, 0.25))
 	# Asleep: a few z's drifting up.
 	if pose == "sleep":

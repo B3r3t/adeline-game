@@ -1,5 +1,11 @@
 {
  "sounds": {
+  "after_them": [
+   "a_after_them.ogg"
+  ],
+  "good_shot": [
+   "a_good_shot.ogg"
+  ],
   "strike": [
    "a_hah.ogg",
    "a_hyah.ogg",
@@ -206,6 +212,15 @@
   "sister_shh": [
    "s_shh.ogg"
   ],
+  "sister_turnip": [
+   "s_turnip.ogg"
+  ],
+  "sister_now": [
+   "s_now.ogg"
+  ],
+  "sister_faster": [
+   "s_faster.ogg"
+  ],
   "sister_night": [
    "s_night.ogg"
   ],
@@ -360,6 +375,15 @@
    "fx_bleat.ogg",
    "fx_bleat2.ogg"
   ],
+  "boar": [
+   "fx_boar.ogg"
+  ],
+  "gong": [
+   "fx_gong.ogg"
+  ],
+  "bell": [
+   "fx_bell.ogg"
+  ],
   "foal": [
    "fx_foal.ogg"
   ],
@@ -432,6 +456,10 @@
   "Little one! A net has fallen on your sister and on Spirit. The tunnel is too small for me.": "merlin_21.ogg",
   "But it is not too small for you.": "merlin_22.ogg",
   "The smallest of us, and the bravest. Six stars for the littlest hero!": "merlin_23.ogg",
+  "Their cart is heading for the goblin camp in the woods.": "merlin_24.ogg",
+  "Ride fast, both of you, and stay on their trail!": "merlin_25.ogg",
+  "Home safe, every one of you. That is what sisters are for.": "merlin_26.ogg",
+  "Ten stars for the pair of you!": "merlin_27.ogg",
   "A unicorn? A real one? I'm coming!": "sl_0.ogg",
   "She says thank you! The goblins scared her and now she can't find her way home.": "sl_1.ogg",
   "Her home is up in the clouds. Can we take her? Please, please, please?": "sl_2.ogg",
@@ -441,10 +469,18 @@
   "I'm not scared. Well, maybe a little. I'm coming, Adeline!": "sl_6.ogg",
   "The pony wants to go home now.": "sl_7.ogg",
   "And Spirit! I saved Spirit too!": "sl_8.ogg",
+  "I'm coming too! Two sisters are better than one.": "sl_9.ogg",
+  "I can climb that big tree and throw pine cones. When they look away, you sneak!": "sl_10.ogg",
+  "You did it! Quick, before they see!": "sl_11.ogg",
+  "We make a good team.": "sl_12.ogg",
   "Small and dark? Spirit and I are not afraid.": "al_0.ogg",
   "Little sister! Shh. The key is on his belt.": "al_1.ogg",
   "You did it! You were so brave.": "al_2.ogg",
-  "My little sister saved me.": "al_3.ogg"
+  "My little sister saved me.": "al_3.ogg",
+  "The goblins have taken her! I have to get her back.": "al_4.ogg",
+  "They have shut her in their camp. We will never get past all those guards.": "al_5.ogg",
+  "Ride! Ride for home!": "al_6.ogg",
+  "She is home. And she is never going out of my sight again.": "al_7.ogg"
  },
  "music": {
   "home": "music_home.ogg",

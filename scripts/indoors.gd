@@ -1369,6 +1369,8 @@ func _input(event: InputEvent) -> void:
 
 
 func _press(pos: Vector2) -> bool:
+	if place == "stable" and foal.pressed(pos):
+		return true  # off to the meadow
 	if game.menu_rect().has_point(pos):
 		return false
 	if _back_rect().has_point(pos):

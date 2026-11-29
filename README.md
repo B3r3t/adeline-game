@@ -152,6 +152,76 @@ its file (`SENTRIES`, `QUIET`, `STIR`). `scripts/mission4.gd` is the story round
 what is said before, between and after, and what is saved (`m4`, `m4_part`). The pictures
 are made by `art_src/build_m4.py`.
 
+## Mission 5: Saving the foal
+
+This one begins in the stable and is about the foal, so its name on Merlin's list is her
+name: "Saving Maple", or whatever she was called.
+
+When the foal is all grown up (ten days of care, and the morning after, when Adeline has
+seen her at her full size) a button comes up over her head: "To the meadow!" Tapping it
+plays a short film. Adeline takes her out into the open meadow to run and jump; she runs a
+little too far, to the edge of the dark wood, and the goblins drop a net over her and cart
+her off in a cage. From then until she is rescued her place in the straw is empty, and the
+stable says where she is.
+
+Getting her back takes both sisters, in three parts, each harder than the one before. Each
+is given one to three stars, which go into the purse, and none of them can be lost: a
+mistake costs a little ground or a little time and nothing else.
+
+1. **The chase.** Adeline on Spirit, with her sister on the pony just behind, gallops after
+   the goblins' cart. The cart is pulled by a boar and keeps a little way ahead, in sight
+   the whole time, with the foal looking back through the bars. There are logs, bales and
+   fences to jump, and the goblin on the back of the cart throws turnips, which bounce down
+   in the way and are one more thing to jump. The cart rolls in through the gate of the
+   goblin camp and the gate shuts.
+2. **The camp.** It is night. Three guards stand along the path with lanterns, wide awake,
+   and the path in front of each is lit. Her sister has climbed the big tree with a pocket
+   of pine cones. Beside each guard is something that clangs: a rack of pans, a gong, a
+   bell. Tap one and she throws a cone at it; the guard swings round to look, a bar over
+   his head shows how long he will go on looking, and while he does, his stretch of path is
+   dark and Adeline can be walked across it with a held finger. The first guard is fooled
+   for four seconds, the second for three, the last for two. Seen, she runs back to the
+   last thing she hid behind. At the pen she lifts the rope off the gate.
+3. **The ride home.** Faster, with more to jump and less room between. The foal runs free
+   in front, her sister beside her, and the goblins come after in the empty cart, lobbing
+   turnips and cabbages over Adeline's head to land in her path. A stumble lets them close
+   up. They give up at the edge of the farm, where Mom and Dad are waving.
+
+Home, Merlin pays ten stars. The foal is back in the stable for good and is looked after
+every day as before (an apple now, not a bottle), a star a day, for ever. The mission
+stays on Merlin's list as "Play again": a second go plays the film and all three parts for
+fun, and keeps and pays nothing.
+
+**Seeing it before the day comes.** On the title screen, five quick taps on the build
+number in the top corner play the whole mission, film first, without touching the save.
+That is there for Mom and Dad.
+
+How it is built:
+
+- `scripts/mission5.gd` is the story: what is said between the parts, what is kept ("m5"
+  is "locked", "active" or "done" in the save, and "m5_part" is the part reached) and what
+  is paid.
+- `scripts/cutscene.gd` plays the film. The film itself is `video/capture.ogv`, with a
+  snowy cut, `video/capture_x.ogv`, for Christmas. Each is 26 seconds: five shots made in
+  Higgsfield from painted first frames in the game's own style, joined by
+  `art_src/build_cutscene.py`, which also lays the sound from the game's own music, voices
+  and effects. They are Ogg Theora, the one kind of film the engine plays everywhere.
+- The two rides are the riding course (`scripts/ride.gd`, the last section) with a story
+  number: `start(course, false, 0)` is the chase and `start(course, false, 1)` the ride
+  home. The riders alongside are real horses on the same hills (`_add_mate`), jumping what
+  Adeline jumps. The cart (`_add_cart`) sits on its two wheels and tips with the ground;
+  its wheels turn by the distance covered and the boar's two strides alternate with it. A
+  turnip (`_throw`) is a real thrown thing, a body with weight that the physics engine
+  carries, bounces and rolls. It is aimed to come down a set distance in front of where
+  Spirit will be, never near a fence, so there is always time to see it. `CART_GAP`,
+  `THROW_EVERY`, `THROW_TIME` and `THROW_LEAD` are the numbers to turn.
+- The camp is `scripts/mini_camp.gd`, played in the frame the farm games use, on the
+  painted scene `art/mini/camp.jpg`. `GUARDS` at the top says where each guard stands, the
+  stretch he lights, how long a clang holds him and what clangs. A cone flies as a thrown
+  thing does (`CONE_PULL` is how hard it is pulled down), and whatever it hits rocks and
+  settles like a thing on a spring.
+- The pictures are in `art/m5`, cut by `art_src/build_m5.py` from five drawn sheets.
+
 ## The sky ride
 
 "Fly the unicorn" on the title screen, and the last step of Mission 3. It is a third way to
@@ -401,7 +471,8 @@ for the purse. She does the growing overnight: the next day she is a little bigg
 Adeline sees it happen as she walks in. After two days of care she stands up, after five
 she trots about the stable and will take a carrot or an apple instead of her bottle, and
 after ten she is all grown up, which is worth five stars. She can still be looked after
-every day after that.
+every day after that. Being grown is also what opens Mission 5, her day in the meadow
+(see "Mission 5: Saving the foal").
 
 A missed day costs nothing. She does not go hungry or get sad: she waits, and grows the
 day after she is next cared for. There is only ever one day of growing a day, so it
@@ -428,6 +499,9 @@ What changes:
   Merlin's hut. The river is frozen and the frog has gone. The rings on the rides are
   holly wreaths. Butterflies are snowflakes, the birds are robins, the rabbits are
   snow hares, and a snowman stands where the lavender was.
+- **Mission 5** has a snowy film of its own (`video/capture_x.ogv`: the same five shots
+  redrawn in snow, with robins where the butterflies were), and the goblin camp is under
+  snow with garlands along its fence (`art/xmas/mini/camp.jpg`).
 - **Everyone is dressed for it.** Adeline, her sister and the riders wear red bobble
   hats, the goblins and the ogre wear elf hats, and Spirit, the pony and the unicorn wear
   holly collars with a bell. There is no Santa in the game.
@@ -626,6 +700,8 @@ How movement stays smooth
 - `scripts/horse.gd` is Spirit, and the unicorn, the pony and the race horses.
 - `scripts/mission2.gd` and `scripts/mission3.gd` are the two later missions on the island.
   `scripts/mission4.gd` is the fourth, whose two parts are `mini_sneak.gd` and `mini_key.gd`.
+  `scripts/mission5.gd` is the fifth, the rescue of the foal: `cutscene.gd` plays its film
+  (`video/`), its rides are in `ride.gd` and its middle part is `mini_camp.gd`.
 - `scripts/sky.gd` is the sky ride. `scripts/ride.gd` is the riding course and the race.
 - `scripts/curtain.gd` opens each new place out of the dark.
 - `scripts/mini.gd` is the frame the five farm games run in, and the list they are chosen

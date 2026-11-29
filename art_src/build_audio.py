@@ -445,6 +445,10 @@ MERLIN = [
     'Little one! A net has fallen on your sister and on Spirit. The tunnel is too small for me.',
     'But it is not too small for you.',
     'The smallest of us, and the bravest. Six stars for the littlest hero!',
+    'Their cart is heading for the goblin camp in the woods.',
+    'Ride fast, both of you, and stay on their trail!',
+    'Home safe, every one of you. That is what sisters are for.',
+    'Ten stars for the pair of you!',
 ]
 
 # Things the little sister says in conversation, word for word as the game shows them.
@@ -458,6 +462,10 @@ SISTER_LINES = [
     "I'm not scared. Well, maybe a little. I'm coming, Adeline!",
     'The pony wants to go home now.',
     'And Spirit! I saved Spirit too!',
+    "I'm coming too! Two sisters are better than one.",
+    'I can climb that big tree and throw pine cones. When they look away, you sneak!',
+    'You did it! Quick, before they see!',
+    'We make a good team.',
 ]
 
 # name in the game -> the recordings (file stems) that can play for it
@@ -467,9 +475,15 @@ ADELINE_LINES = [
     "Little sister! Shh. The key is on his belt.",
     "You did it! You were so brave.",
     "My little sister saved me.",
+    'The goblins have taken her! I have to get her back.',
+    'They have shut her in their camp. We will never get past all those guards.',
+    'Ride! Ride for home!',
+    'She is home. And she is never going out of my sight again.',
 ]
 
 ADELINE = {
+    "after_them": ["a_after_them"],
+    "good_shot": ["a_good_shot"],
     "strike": ["a_hah", "a_hyah", "a_yah"],
     "hurt": ["a_ow", "a_oof"],
     "hup": ["a_hup"],
@@ -538,6 +552,9 @@ SISTER = {
     "sister_giggle": ["s_giggle"],
     "sister_merry": ["s_merry", "s_snowing"],
     "sister_shh": ["s_shh"],
+    "sister_turnip": ["s_turnip"],
+    "sister_now": ["s_now"],
+    "sister_faster": ["s_faster"],
     "sister_night": ["s_night"],
     "sister_morning": ["s_morning"],
     "sister_made_it": ["s_made_it"],
@@ -559,6 +576,9 @@ MERLIN_CALLS = {
 # Animals in the farm games: name in the game -> recordings.
 ANIMALS = {
     "bleat": ["fx_bleat", "fx_bleat2"],
+    "boar": ["fx_boar"],
+    "gong": ["fx_gong"],
+    "bell": ["fx_bell"],
     "foal": ["fx_foal"],
     "snore": ["fx_snore"],
     "jingle": ["fx_jingle"],
