@@ -37,6 +37,10 @@ const STORY := [
 	{ "id": "den", "name": "The chief's den", "scene": "den", "script": preload("res://scripts/mini_key.gd") },
 	# and the middle part of Mission 5 (mission5.gd), which is given stars as the rides either side of it are
 	{ "id": "camp", "name": "The goblin camp", "scene": "camp", "script": preload("res://scripts/mini_camp.gd") },
+	# and the three games of the birthday party (party.gd), in the barn
+	{ "id": "balloons", "name": "Pop the balloons", "scene": "party", "script": preload("res://scripts/mini_balloons.gd") },
+	{ "id": "pinata", "name": "The piñata", "scene": "party", "script": preload("res://scripts/mini_pinata.gd") },
+	{ "id": "cake", "name": "The birthday cake", "scene": "party", "script": preload("res://scripts/mini_cake.gd") },
 ]
 
 var game = null
@@ -160,6 +164,10 @@ func _open() -> void:
 
 func close() -> void:
 	if stage != null:
+		# Unhooked before they go: if the next scene is opened in the same breath, their last
+		# drawing would otherwise be done on its layers.
+		overlay.draw.disconnect(_draw_ui)
+		fx.draw.disconnect(_draw_fx)
 		stage.queue_free()
 		overlay.queue_free()
 	stage = null
@@ -176,7 +184,9 @@ func close() -> void:
 
 
 func _told(part: int) -> void:
-	if part >= 2:
+	if part >= 3:
+		game.party.part_done(part - 3, stars)
+	elif part >= 2:
 		game.mission5.camp_done(stars)
 	else:
 		game.mission4.part_done(part)

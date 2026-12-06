@@ -12,6 +12,8 @@ extends RefCounted
 ## Whether it is Christmas is decided by the tablet's own date, unless the settings say
 ## otherwise (`mode`): "auto", "on" all year, or "off".
 
+const Birthday := preload("res://scripts/birthday.gd")
+
 const FROM := [12, 1]  # month and day it starts
 const UNTIL := [1, 1]  # and the last day of it
 const ROOT := "res://art/"
@@ -95,7 +97,12 @@ static func dress(rig, dir: String) -> void:
 	var worn := Sprite2D.new()
 	worn.name = "Worn"
 	worn.texture = load(WINTER + "extra/%s.png" % spec[0])
-	var k: float = float(spec[3]) / worn.texture.get_width()
+	var wide := float(spec[3])
+	if Birthday.on() and Birthday.WEAR.has(who):
+		# On the birthday the girls wear a crown and a party hat instead.
+		worn.texture = load(str(Birthday.WEAR[who][0]))
+		wide = float(Birthday.WEAR[who][1])
+	var k: float = wide / worn.texture.get_width()
 	worn.scale = Vector2(k, k)
 	worn.offset = Vector2(0.0, -worn.texture.get_height() / 2.0)  # it sits on its bottom edge
 	worn.position = (spec[2] as Vector2) - (part["pivot"] as Vector2)

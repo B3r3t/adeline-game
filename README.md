@@ -485,6 +485,38 @@ how many days it takes, and `stage_of` says what she can do at each age. She is 
 drawn poses (`art/foal`), not a jointed puppet, and grows by being drawn bigger. The
 pictures are cut by `art_src/build_shop.py`.
 
+## Adeline's birthday
+
+On the sixth and seventh of December the game throws a party.
+
+- **The title screen** has a birthday picture (Adeline in a crown with a fistful of
+  balloons, her sister with a present, the unicorn trailing bunting, fireworks), balloons
+  drifting up the sides and confetti coming down, and two wishes over the hills:
+  "Happy Birthday, Adeline!" and "Happy Birthday, Macy!". Merlin says both out loud when
+  the screen first comes up. The music is a party tune.
+- **Hats.** For the two days Adeline wears her crown everywhere in the game and her sister
+  a party hat, in place of their Christmas hats.
+- **The party** is behind the "Birthday party!" button on the title screen. It is held in
+  the barn, and is three games one after another:
+  1. **Pop the balloons.** They float up for three quarters of a minute, faster as time
+     runs down; a tap pops one and shoves its neighbours aside; a gold star balloon counts
+     for three.
+  2. **The piñata.** It swings from the roof beam on a rope. A tap swings Adeline's stick;
+     if the piñata is in front of her that is a whack, sweets rattle out and it swings off
+     harder. Seven whacks burst it, and the sweets can be scooped up with a finger.
+  3. **The cake.** Trick candles: a tapped flame goes out and, a moment later, lights
+     itself again, twice over. All out together, then a wish, then the three presents
+     beside the cake may be opened.
+  Each game pays one to three stars, every time it is played. The presents hold twelve
+  more, once a year ("bday" in the save is the year they were opened).
+
+How it is built: `scripts/birthday.gd` says whether it is the birthday (`DAYS` and the
+wishes are at the top of it) and `scripts/party.gd` runs the party. The games are
+`mini_balloons.gd`, `mini_pinata.gd` and `mini_cake.gd`, played in the frame the farm
+games use on the painted barn `art/mini/party.jpg`. The pictures are in `art/bday`, cut by
+`art_src/build_bday.py`. To look at the party on another day, put `"birthday": "on"` in
+the game's settings file.
+
 ## Christmas
 
 From December 1 to January 1, by the tablet's own date, the whole game dresses for
@@ -710,6 +742,8 @@ How movement stays smooth
 - `scripts/shop.gd` is Merlin's shop and `scripts/look.gd` is what Adeline and the horses
   wear from it.
 - `scripts/season.gd` says whether it is Christmas and picks the winter pictures.
+- `scripts/birthday.gd` says whether it is Adeline's birthday, and `scripts/party.gd` runs
+  the party: `mini_balloons.gd`, `mini_pinata.gd` and `mini_cake.gd`.
   `scripts/snow.gd` is the falling snow, and `scripts/advent.gd` the tree and its presents.
 - `scripts/foal.gd` is Spirit's foal in the stable.
 - `scripts/scenery.gd` is the sky, trees, flowers and animals. `scripts/ui.gd` is how panels

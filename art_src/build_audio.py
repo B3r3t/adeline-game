@@ -376,6 +376,7 @@ MUSIC = {
     "x_home": ("x_home.mp3", 0.0, 0.0, 3.0, -20), "x_cozy": ("x_cozy.mp3", 0.0, 0.0, 3.0, -20),
     "x_play": ("x_play.mp3", 0.0, 0.0, 3.0, -20), "x_ride": ("x_ride.mp3", 0.0, 0.0, 3.0, -20),
     "sneak": ("sneak.mp3", 0.0, 0.0, 3.0, -20),
+    "party": ("party.mp3", 0.0, 0.0, 3.0, -20),  # the birthday
 }
 AMBIENCE = {"birds": ("birds.mp3", 0.3, 12.5, 2.0, -30), "wind": ("wind.mp3", 0.3, 0.0, 2.5, -30)}
 
@@ -449,6 +450,9 @@ MERLIN = [
     'Ride fast, both of you, and stay on their trail!',
     'Home safe, every one of you. That is what sisters are for.',
     'Ten stars for the pair of you!',
+    'Happy birthday, Adeline! Everyone is waiting in the barn.',
+    'There are balloons to pop, a piñata to crack, and a cake with your name on it!',
+    'A whole pile of birthday stars, from all of us!',
 ]
 
 # Things the little sister says in conversation, word for word as the game shows them.
@@ -466,6 +470,7 @@ SISTER_LINES = [
     'I can climb that big tree and throw pine cones. When they look away, you sneak!',
     'You did it! Quick, before they see!',
     'We make a good team.',
+    'Happy birthday, big sister! I blew up all the balloons myself!',
 ]
 
 # name in the game -> the recordings (file stems) that can play for it
@@ -479,6 +484,7 @@ ADELINE_LINES = [
     'They have shut her in their camp. We will never get past all those guards.',
     'Ride! Ride for home!',
     'She is home. And she is never going out of my sight again.',
+    'This is the best birthday ever!',
 ]
 
 ADELINE = {
@@ -553,6 +559,7 @@ SISTER = {
     "sister_merry": ["s_merry", "s_snowing"],
     "sister_shh": ["s_shh"],
     "sister_turnip": ["s_turnip"],
+    "sister_wish": ["s_wish"],
     "sister_now": ["s_now"],
     "sister_faster": ["s_faster"],
     "sister_night": ["s_night"],
@@ -569,6 +576,7 @@ MERLIN_CALLS = {
     "merlin_splendid": ["m_splendid", "m_perfect"],
     "merlin_oops": ["m_oops"],
     "merlin_merry": ["m_merry"],
+    "merlin_birthday": ["m_birthday"],
     "merlin_shop": ["m_shop"],
     "merlin_sold": ["m_sold", "m_sold2"],
     "merlin_more": ["m_more"],

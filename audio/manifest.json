@@ -215,6 +215,9 @@
   "sister_turnip": [
    "s_turnip.ogg"
   ],
+  "sister_wish": [
+   "s_wish.ogg"
+  ],
   "sister_now": [
    "s_now.ogg"
   ],
@@ -361,6 +364,9 @@
   "merlin_merry": [
    "m_merry.ogg"
   ],
+  "merlin_birthday": [
+   "m_birthday.ogg"
+  ],
   "merlin_shop": [
    "m_shop.ogg"
   ],
@@ -460,6 +466,9 @@
   "Ride fast, both of you, and stay on their trail!": "merlin_25.ogg",
   "Home safe, every one of you. That is what sisters are for.": "merlin_26.ogg",
   "Ten stars for the pair of you!": "merlin_27.ogg",
+  "Happy birthday, Adeline! Everyone is waiting in the barn.": "merlin_28.ogg",
+  "There are balloons to pop, a pi\u00f1ata to crack, and a cake with your name on it!": "merlin_29.ogg",
+  "A whole pile of birthday stars, from all of us!": "merlin_30.ogg",
   "A unicorn? A real one? I'm coming!": "sl_0.ogg",
   "She says thank you! The goblins scared her and now she can't find her way home.": "sl_1.ogg",
   "Her home is up in the clouds. Can we take her? Please, please, please?": "sl_2.ogg",
@@ -473,6 +482,7 @@
   "I can climb that big tree and throw pine cones. When they look away, you sneak!": "sl_10.ogg",
   "You did it! Quick, before they see!": "sl_11.ogg",
   "We make a good team.": "sl_12.ogg",
+  "Happy birthday, big sister! I blew up all the balloons myself!": "sl_13.ogg",
   "Small and dark? Spirit and I are not afraid.": "al_0.ogg",
   "Little sister! Shh. The key is on his belt.": "al_1.ogg",
   "You did it! You were so brave.": "al_2.ogg",
@@ -480,7 +490,8 @@
   "The goblins have taken her! I have to get her back.": "al_4.ogg",
   "They have shut her in their camp. We will never get past all those guards.": "al_5.ogg",
   "Ride! Ride for home!": "al_6.ogg",
-  "She is home. And she is never going out of my sight again.": "al_7.ogg"
+  "She is home. And she is never going out of my sight again.": "al_7.ogg",
+  "This is the best birthday ever!": "al_8.ogg"
  },
  "music": {
   "home": "music_home.ogg",
@@ -493,7 +504,8 @@
   "x_cozy": "music_x_cozy.ogg",
   "x_play": "music_x_play.ogg",
   "x_ride": "music_x_ride.ogg",
-  "sneak": "music_sneak.ogg"
+  "sneak": "music_sneak.ogg",
+  "party": "music_party.ogg"
  },
  "ambience": {
   "birds": "amb_birds.ogg",

@@ -3,12 +3,14 @@ extends Control
 ## "try again" banner. Everything sits along the top so it stays clear of the thumbs.
 
 const Season := preload("res://scripts/season.gd")
+const Birthday := preload("res://scripts/birthday.gd")
 const Ui := preload("res://scripts/ui.gd")
 
 var game = null
 var font: Font
 var title_art: Texture2D = null
 var logo: Texture2D = null
+var balloon_art: Texture2D = null  # for the birthday
 
 # Motion. Nothing on screen just appears: panels pop open, counters jump when they change,
 # stars arrive one at a time. These keep the time for all of it.
@@ -410,9 +412,58 @@ func _draw_sky(s: Vector2) -> void:
 			_button(game.sky_next_rect(), "Next sky", 28, Color(0.3, 0.6, 0.35, 0.95))
 
 
+## The birthday on the title screen: balloons drifting up the sides, confetti coming down,
+## a wish for each birthday girl under the game's name, and the way in to the party.
+func _draw_birthday(s: Vector2, age: float, y: float) -> void:
+	if balloon_art == null:
+		balloon_art = load("res://art/bday/balloon.png")
+	var now := Time.get_ticks_msec() / 1000.0
+	var paints := [Color("ff5a6e"), Color("ff9a3c"), Color("ffe14d"), Color("5fd068"), Color("4db8ff"), Color("b36bff"), Color("ff7ad9")]
+	for i in 12:
+		# Each rises at its own pace, sways, and comes round again from the bottom.
+		var share := fmod(i * 0.377 + 0.11, 1.0)
+		var x := s.x * (0.02 + 0.1 * share) if i % 2 == 0 else s.x * (0.98 - 0.1 * share)  # up the two sides, clear of the picture's people
+		var span := s.y + 320.0
+		var up := fmod(now * (34.0 + 17.0 * fmod(i * 0.61, 1.0)) + i * 173.0, span)
+		var at := Vector2(x + sin(now * 0.9 + i * 1.7) * 18.0, s.y + 140.0 - up)
+		var wide := 50.0 + 22.0 * fmod(i * 0.43, 1.0)
+		var tall := wide * balloon_art.get_height() / balloon_art.get_width()
+		var knot := at + Vector2(0.0, tall / 2.0)
+		var tail := sin(now * 2.0 + i) * 8.0
+		draw_polyline(PackedVector2Array([knot, knot + Vector2(tail * 0.5, 26.0), knot + Vector2(-tail, 52.0), knot + Vector2(tail * 0.6, 78.0)]), Color(1.0, 1.0, 1.0, 0.7), 2.0)
+		draw_set_transform(at, sin(now * 1.3 + i * 2.3) * 0.08, Vector2.ONE)
+		draw_texture_rect(balloon_art, Rect2(-wide / 2.0, -tall / 2.0, wide, tall), false, paints[i % paints.size()])
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	for i in 46:
+		var fall := fmod(now * (46.0 + 22.0 * fmod(i * 0.37, 1.0)) + i * 61.0, s.y + 40.0) - 20.0
+		var at := Vector2(fmod(i * 97.3 + 31.0, s.x) + sin(now * 1.1 + i) * 14.0, fall)
+		draw_set_transform(at, now * (1.5 + fmod(i * 0.29, 1.0) * 2.0) + i, Vector2(1.0, 0.45 + 0.55 * absf(sin(now * 2.6 + i))))
+		draw_rect(Rect2(-5.0, -3.0, 10.0, 6.0), Color(paints[i % paints.size()], 0.9))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	var ribbons := [Color(0.5, 0.24, 0.8, 0.97), Color(0.92, 0.3, 0.58, 0.97)]
+	for n in Birthday.WISHES.size():
+		var wish: String = Birthday.WISHES[n]
+		var across := font.get_string_size(wish, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 30).x + 76.0
+		var grown := maxf(Ui.pop((age - 0.9 - n * 0.3) / 0.45), 0.001)
+		# They sit over the snowy hills on the right, clear of Adeline's face in the picture.
+		var ribbon := Rect2(s.x * 0.735 - across / 2.0, maxf(y + 96.0, s.y * 0.4) + n * 60.0 + sin(now * 1.8 + n * 1.4) * 3.0, across, 50.0)
+		draw_set_transform(ribbon.get_center() * (1.0 - grown), 0.0, Vector2(grown, grown))
+		Ui.button(self, font, ribbon, wish, 30, ribbons[n % ribbons.size()], Color(1.0, 0.98, 0.88))
+		Ui.star(self, Vector2(ribbon.position.x + 24.0, ribbon.get_center().y), 9.0, true)
+		Ui.star(self, Vector2(ribbon.end.x - 24.0, ribbon.get_center().y), 9.0, true)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	# The way in to the party: it bounces to be noticed.
+	var r: Rect2 = game.party_rect()
+	var beat := 1.0 + 0.045 * sin(now * 4.2)
+	var shown := maxf(Ui.pop((age - 1.4) / 0.45), 0.001) * beat
+	draw_set_transform(r.get_center() * (1.0 - shown), 0.0, Vector2(shown, shown))
+	Ui.button(self, font, r, "Birthday party!", 27, Color(0.96, 0.62, 0.12, 0.98), Color.WHITE)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
 func _draw_title(s: Vector2) -> void:
 	if title_art == null:
-		title_art = Season.tex("res://art/ui/title.jpg")
+		title_art = load("res://art/bday/title.jpg") if Birthday.on() else Season.tex("res://art/ui/title.jpg")
 		logo = Season.tex("res://art/ui/logo.png")
 	# The painting fills the screen, cut to fit, with its top kept in view.
 	var size := title_art.get_size()
@@ -438,7 +489,9 @@ func _draw_title(s: Vector2) -> void:
 	var bob := sin(Time.get_ticks_msec() / 1000.0 * 1.4) * 4.0
 	var fall := (1.0 - Ui.pop((age - 0.1) / 0.6)) * -300.0  # the name drops in from above and settles
 	draw_texture_rect(logo, Rect2(s.x / 2.0 - wide / 2.0, 18.0 + bob + fall, wide, wide * logo.get_height() / logo.get_width()), false)
-	if Season.festive():
+	if Birthday.on():
+		_draw_birthday(s, age, 30.0 + wide * logo.get_height() / logo.get_width())
+	elif Season.festive():
 		# Under the name: how long until Christmas, or the day's greeting.
 		var wish := Season.greeting()
 		var across := font.get_string_size(wish, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 26).x + 60.0

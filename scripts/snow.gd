@@ -33,7 +33,7 @@ func outdoors() -> bool:
 	if game.mode == "house" or game.mode == "stable" or game.mode == "shop":
 		return false
 	if game.mode == "mini":
-		return not (game.mini.scene() in ["hut", "burrow", "den"])
+		return not (game.mini.scene() in ["hut", "burrow", "den", "party"])
 	return true
 
 

@@ -21,6 +21,7 @@ const SkyScript := preload("res://scripts/sky.gd")
 const MiniScript := preload("res://scripts/mini.gd")
 const Mission4Script := preload("res://scripts/mission4.gd")
 const Mission5Script := preload("res://scripts/mission5.gd")
+const Birthday := preload("res://scripts/birthday.gd")
 const ShopScript := preload("res://scripts/shop.gd")
 const Look := preload("res://scripts/look.gd")
 const SceneryScript := preload("res://scripts/scenery.gd")
@@ -104,6 +105,8 @@ var shop = null  # Merlin's shop
 var mission4 = null  # the mission where the little sister is the hero
 var mission5 = null  # the rescue of the foal
 var cutscene = null  # the film that opens it
+var party = null  # the birthday party
+var wished := false  # has Merlin called his birthday wishes yet
 var secret := []  # when the build number on the title screen was last tapped
 var place_action := ""  # a building Adeline is standing at: house or stable
 var zoom := CAMERA_ZOOM
@@ -150,6 +153,8 @@ func _ready() -> void:
 	# Whether it is Christmas has to be known before the first picture is loaded.
 	Season.mode = _saved_season()
 	Season.look()
+	Birthday.mode = _saved_season("birthday")
+	Birthday.look()
 	Ui.snowy = Season.festive()
 	# A rounded, friendly typeface for every word in the game. Anything it lacks falls
 	# back to the engine's own.
@@ -251,6 +256,10 @@ func _ready() -> void:
 	mission5.set_script(Mission5Script)
 	mission5.game = self
 	add_child(mission5)
+	party = Node.new()
+	party.set_script(preload("res://scripts/party.gd"))
+	party.game = self
+	add_child(party)
 	layer.move_child(mini, hud.get_index())  # under the menu button and the speech box
 	# Snow, at Christmas, over the scene but under everything that is read or pressed.
 	var snow := Control.new()
@@ -526,15 +535,15 @@ func _load_settings() -> void:
 func _save_settings() -> void:
 	var file := FileAccess.open(SETTINGS_PATH, FileAccess.WRITE)
 	if file != null:
-		file.store_string(JSON.stringify({ "sound": sound_on, "music": music_on, "buttons": button_size, "easy": easy_fights, "season": Season.mode }))
+		file.store_string(JSON.stringify({ "sound": sound_on, "music": music_on, "buttons": button_size, "easy": easy_fights, "season": Season.mode, "birthday": Birthday.mode }))
 
 
 ## Whether the settings say Christmas is "on", "off" or left to the calendar ("auto").
-func _saved_season() -> String:
+func _saved_season(key := "season") -> String:
 	if FileAccess.file_exists(SETTINGS_PATH):
 		var settings = JSON.parse_string(FileAccess.get_file_as_string(SETTINGS_PATH))
-		if settings is Dictionary and str(settings.get("season", "auto")) in ["auto", "on", "off"]:
-			return str(settings.get("season", "auto"))
+		if settings is Dictionary and str(settings.get(key, "auto")) in ["auto", "on", "off"]:
+			return str(settings.get(key, "auto"))
 	return "auto"
 
 
@@ -1248,6 +1257,11 @@ func race_rect() -> Rect2:
 	return card_rect(2).grow_individual(-CARD_ARROW, 0.0, -CARD_ARROW, 0.0)
 
 
+## The way in to the birthday party, on the title screen while it is the birthday.
+func party_rect() -> Rect2:
+	return Rect2(get_viewport_rect().size.x - 292.0, 78.0, 256.0, 66.0)
+
+
 func settings_rect() -> Rect2:
 	return Rect2(36.0, 30.0, 176.0, 54.0)
 
@@ -1285,7 +1299,7 @@ func menu_rows() -> Array:
 	rows.append(["fights", "Goblin fights: easy" if easy_fights else "Goblin fights: normal"])
 	if menu == "pause":
 		if mode == "mini":
-			rows.append(["games", "Back to the island" if mini.story >= 0 else "Back to the farm games"])
+			rows.append(["games", ("Leave the party" if mini.story >= 3 else "Back to the island") if mini.story >= 0 else "Back to the farm games"])
 		rows.append(["home", "Go to the title screen"])
 	else:
 		rows.append(["season", "Christmas: %s" % { "auto": "in December", "on": "on now", "off": "off" }[Season.mode]])
@@ -1345,7 +1359,9 @@ func _tap_menu(pos: Vector2) -> void:
 			go_title()
 		"games":
 			close_menu()
-			if mini.story >= 2:
+			if mini.story >= 3:
+				party.leave()
+			elif mini.story >= 2:
 				mission5.leave()
 			elif mini.story >= 0:
 				mission4.leave()
@@ -1564,6 +1580,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			open_menu("settings")
 		elif shop_rect().has_point(pos):
 			shop.open()
+		elif Birthday.on() and party_rect().has_point(pos):
+			sound.play("chime", -5.0)
+			party.start()
 		elif pos.x > get_viewport_rect().size.x - 150.0 and pos.y < 64.0:
 			# Five quick taps on the build number show the foal's rescue from start to finish
 			# without touching the save: a way for Mom or Dad to see it before the day comes.
@@ -1715,6 +1734,9 @@ func _set_the_mood() -> void:
 			tune = "x_" + tune
 		if air == "birds":
 			air = ""
+	if Birthday.on() and (mode == "title" or (mode == "mini" and mini.story >= 3)):
+		tune = "party"  # the birthday has a tune of its own
+		air = ""
 	sound.want(tune, air)
 
 
@@ -1726,6 +1748,9 @@ func pop_text(at: Vector2, text: String, color: Color) -> void:
 
 func _process(delta: float) -> void:
 	_set_the_mood()
+	if Birthday.on() and not wished and mode == "title" and clock > 1.6 and menu == "" and not dialog.active:
+		wished = true  # once, when the title screen first comes up: Merlin's birthday wishes
+		sound.shout("merlin", "merlin_birthday", 1.0, true)
 	if get_tree().paused:
 		return
 	for pop in fx:
